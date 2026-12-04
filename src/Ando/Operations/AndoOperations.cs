@@ -192,7 +192,7 @@ public class AndoOperations
             }
 
             // The child writes the path of its run record here; the folder is removed afterwards.
-            var tempDirectory = Directory.CreateTempSubdirectory("ando-child-").FullName;
+            var tempDirectory = Execution.HostScratch.CreateSubdirectory("ando-child-");
             try
             {
                 var recordPathFile = Path.Combine(tempDirectory, "record-path.txt");
@@ -405,7 +405,7 @@ public class AndoOperations
         _registry.Register("Ando.StepTree", async () =>
         {
             var session = _buildOptions.Session;
-            var tempDirectory = Directory.CreateTempSubdirectory("ando-steptree-").FullName;
+            var tempDirectory = Execution.HostScratch.CreateSubdirectory("ando-steptree-");
             try
             {
                 var treeFile = Path.Combine(tempDirectory, "tree.txt");

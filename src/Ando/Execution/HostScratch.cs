@@ -85,7 +85,7 @@ public static class HostScratch
     // never has someone else's "ando-release-tools" counted or deleted.
     private static readonly Regex WorktreeName = new(@"^ando-ref-[0-9a-f]{12}-[0-9a-f]{8}(\.lock)?$", RegexOptions.CultureInvariant);
     private static readonly Regex ProjectFileName = new(@"^ando-project-(files-)?[0-9a-f]{32}\.(tar|lst)$", RegexOptions.CultureInvariant);
-    private static readonly Regex ReleaseDirName = new(@"^ando-release-[0-9a-f]{32}$", RegexOptions.CultureInvariant);
+    private static readonly Regex ReleaseDirName = new(@"^ando-(release|child|steptree)-[0-9a-f]{32}$", RegexOptions.CultureInvariant);
 
     /// <summary>True for a --ref worktree folder or its lock file name.</summary>
     internal static bool IsWorktreeName(string name) => WorktreeName.IsMatch(name);
@@ -102,7 +102,7 @@ public static class HostScratch
             var size = AndoEntriesSize(root);
             if (size > maxBytes)
             {
-                return $"ANDO's files in the scratch folder {root} (ando-ref-*, ando-project-*, ando-release-*) take {Gb(size)} (more than {Gb(maxBytes)}). " +
+                return $"ANDO's files in the scratch folder {root} (ando-ref-*, ando-project-*, ando-release-*, ando-child-*, ando-steptree-*) take {Gb(size)} (more than {Gb(maxBytes)}). " +
                     $"Entries no running ando uses can be removed. Set {EnvVar} to use another folder.";
             }
             var free = new DriveInfo(root).AvailableFreeSpace;
@@ -141,11 +141,23 @@ public static class HostScratch
         return total;
     }
 
+    /// <summary>
+    /// Creates a new, empty folder <c>&lt;prefix&gt;&lt;32 hex&gt;</c> in the scratch folder.
+    /// <paramref name="prefix"/> must be one the sweep knows (ando-release-, ando-child-,
+    /// ando-steptree-), so a killed run's folder is removed after a day.
+    /// </summary>
+    public static string CreateSubdirectory(string prefix)
+    {
+        var path = Path.Combine(Root(), prefix + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        return path;
+    }
+
     internal static bool IsAndoEntry(string name) =>
         WorktreeName.IsMatch(name) || ProjectFileName.IsMatch(name) || ReleaseDirName.IsMatch(name);
 
     /// <summary>
-    /// Removes ando-project-* and ando-release-* entries older than <paramref name="maxAge"/>
+    /// Removes ando-project-*, ando-release-*, ando-child-* and ando-steptree-* entries older than <paramref name="maxAge"/>
     /// (default one day): leftovers of killed runs, since a live run deletes its own within
     /// minutes. Never touches a system temp folder. Never throws.
     /// </summary>

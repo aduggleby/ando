@@ -3,6 +3,12 @@ title: Changelog
 description: Release history and changelog for ANDO.
 ---
 
+## 0.9.170
+
+**2026-12-04**
+
+- `Ando.Build` and `Ando.StepTree` now create their small temporary folders (`ando-child-*`, `ando-steptree-*`) in the ANDO scratch folder (`~/.cache/ando/tmp`, or `ANDO_TMPDIR`) instead of `/tmp`, so a full `/tmp` can no longer fail a child build or a step tree check. Leftovers of killed runs are removed after a day like the other scratch entries
+
 ## 0.9.169
 
 **2026-11-25**

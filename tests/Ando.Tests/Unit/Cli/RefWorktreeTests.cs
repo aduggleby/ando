@@ -159,6 +159,9 @@ public class RefWorktreeTests : IDisposable
     {
         var oldTar = Path.Combine(_root, "ando-project-0123456789abcdef0123456789abcdef.tar");
         var oldRelease = Path.Combine(_root, "ando-release-0123456789abcdef0123456789abcdef");
+        var oldChild = Path.Combine(_root, "ando-child-0123456789abcdef0123456789abcdef");
+        Directory.CreateDirectory(oldChild);
+        Directory.SetLastWriteTimeUtc(oldChild, DateTime.UtcNow.AddDays(-2));
         var newTar = Path.Combine(_root, "ando-project-files-0123456789abcdef0123456789abcdef.lst");
         var other = Path.Combine(_root, "ando-release-tools"); // look-alike, not ours
         var oldRef = Path.Combine(_root, "ando-ref-0123456789ab-01234567");
@@ -177,6 +180,7 @@ public class RefWorktreeTests : IDisposable
 
         File.Exists(oldTar).ShouldBeFalse();
         Directory.Exists(oldRelease).ShouldBeFalse();
+        Directory.Exists(oldChild).ShouldBeFalse();
         File.Exists(newTar).ShouldBeTrue();
         Directory.Exists(other).ShouldBeTrue();
         Directory.Exists(oldRef).ShouldBeTrue(); // worktrees go by their lock, never by age

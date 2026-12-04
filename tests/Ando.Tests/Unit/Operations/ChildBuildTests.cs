@@ -285,7 +285,8 @@ public class ChildBuildTests : IDisposable
         _buildOptions.Session.Reports.ShouldBe([new("child record website", "/proj/website/.ando/runs/x.json")]);
         File.Exists(recordFile!).ShouldBeFalse();
         Directory.Exists(Path.GetDirectoryName(recordFile!)!).ShouldBeFalse();
-        Path.GetDirectoryName(Path.GetDirectoryName(recordFile!)!).ShouldBe(Path.GetTempPath().TrimEnd('/'));
+        Path.GetDirectoryName(Path.GetDirectoryName(recordFile!)!).ShouldBe(Ando.Execution.HostScratch.Root().TrimEnd('/'));
+        Path.GetFileName(Path.GetDirectoryName(recordFile!)!).ShouldStartWith("ando-child-");
     }
 
     [Fact]
