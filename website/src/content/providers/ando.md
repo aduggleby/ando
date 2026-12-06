@@ -137,6 +137,8 @@ Ando.Block("deploy", () =>
     // Removed again when this block ends, whatever happened.
     AppService.TemporaryAccessRule(app, rg, "release", "deploy-gate");
 
+    // The last run stopped the slot (see Finally), and a deploy does not restart it.
+    AppService.Start(app, rg, "release");
     AppService.DeployFolder(app, manifest.PathOf("web"), rg, o => o.WithDeploymentSlot("release"));
 
     Http.WaitForHealthy(
