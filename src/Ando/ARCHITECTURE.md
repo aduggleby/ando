@@ -159,6 +159,11 @@ Clean Options:
   --temp                     Remove .ando/tmp
   --container                Remove project's warm container (clears package caches)
   --all                      Remove all of above
+  --scratch                  Remove leftovers of killed runs in the shared scratch folder
+                             (same selection as the every-run sweep; not part of --all)
+  --older-than <age>         With --scratch: minimum age (0, 30m, 12h, 1d; default 1d;
+                             removal needs at least 1h)
+  --dry-run                  List what would be removed, remove nothing
 ```
 
 ---
