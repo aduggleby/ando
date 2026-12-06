@@ -16,6 +16,7 @@ public class DocsSnippetCompilationTests
         {
             Path.Combine(repoRoot, "website", "public", "llms.txt"),
             Path.Combine(repoRoot, "website", "src", "content", "providers", "ando.md"),
+            Path.Combine(repoRoot, "website", "src", "content", "examples", "guarded-production-deploy.md"),
         };
 
         var snippets = new List<(string File, int FenceStartLine, string Code)>();
