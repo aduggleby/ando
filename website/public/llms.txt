@@ -1403,6 +1403,7 @@ All pages are available in markdown format for LLM consumption:
 - https://andobuild.com/examples/azure-app-service.md - Azure App Service deployment
 - https://andobuild.com/examples/azure-functions.md - Azure Functions deployment
 - https://andobuild.com/examples/bicep-infrastructure.md - Bicep infrastructure as code
+- https://andobuild.com/examples/guarded-production-deploy.md - Guarded production deploy (tag build, step tree check, what-if, slot swap with rollback)
 
 **Docker**
 - https://andobuild.com/examples/container-github-registry.md - Docker to GitHub Container Registry
