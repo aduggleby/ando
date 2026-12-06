@@ -480,6 +480,7 @@ public class AndoCli : IDisposable
                 ctx.Options.Session.AssumeYes = HasFlag("--yes");
                 ctx.Options.Session.NoEnv = HasFlag("--no-env");
                 ctx.Options.Session.NoColor = HasFlag("--no-color");
+                ctx.Options.Session.Cold = HasFlag("--cold");
                 ctx.Options.Session.Ref = _refWorktree?.Commit;
                 ctx.Options.Session.DryRun = HasFlag("--dry-run");
                 // A dry run uses placeholders for missing required environment variables.
@@ -659,8 +660,9 @@ public class AndoCli : IDisposable
             {
                 // Cold runs own their container: it is removed when the run ends.
                 await dockerManager.RemoveContainerAsync(containerName);
-                container = await dockerManager.EnsureContainerAsync(containerConfig);
+                // Registered before creation, so a failure while creating it still removes it.
                 RegisterColdContainer(dockerManager, containerName);
+                container = await dockerManager.EnsureContainerAsync(containerConfig);
             }
             else
             {

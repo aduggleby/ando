@@ -109,6 +109,32 @@ public class ChildBuildTests : IDisposable
         executor.Calls.Single().HasArg("--no-color").ShouldBe(noColor);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Build_ForwardsColdOnlyWhenTheParentUsedIt(bool cold)
+    {
+        _buildOptions.Session.Cold = cold;
+        var executor = Succeeding();
+
+        Create(executor).Build(new DirectoryRef("./website"));
+        (await _registry.Steps[0].Execute()).ShouldBeTrue();
+
+        executor.Calls.Single().HasArg("--cold").ShouldBe(cold);
+    }
+
+    [Fact]
+    public async Task Build_ColdParent_OverridesColdStartFalse()
+    {
+        _buildOptions.Session.Cold = true;
+        var executor = Succeeding();
+
+        Create(executor).Build(new DirectoryRef("./website"), o => o.ColdStart(false));
+        await _registry.Steps[0].Execute();
+
+        executor.Calls.Single().HasArg("--cold").ShouldBeTrue();
+    }
+
     [Fact]
     public async Task Build_WithoutRef_KeepsTranslatedPathAndDoesNotForwardRefOrYes()
     {

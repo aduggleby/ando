@@ -164,6 +164,8 @@ public class AndoOperations
             options.NoEnv = session.NoEnv;
             options.AssumeYes = session.AssumeYes;
             options.NoColor = session.NoColor;
+            // A cold parent leaves no container, so its children run cold too.
+            if (session.Cold) options.ColdStart();
             options.Ref = session.Ref;
 
             // Translate container path to host path for spawning the child process.

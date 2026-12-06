@@ -59,6 +59,9 @@ public class RunSession
     /// <summary>Whether the run used --no-color; forwarded to Ando.Build child builds.</summary>
     public bool NoColor { get; set; }
 
+    /// <summary>Whether the run used --cold; forwarded to Ando.Build child builds, so a cold run leaves no container.</summary>
+    public bool Cold { get; set; }
+
     /// <summary>Whether this is a --dry-run: Ando.Lock takes no lock then.</summary>
     public bool DryRun { get; set; }
 

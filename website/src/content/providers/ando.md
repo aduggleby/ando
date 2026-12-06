@@ -38,7 +38,7 @@ Ando.Build(Directory("./integration-tests"), o => o.WithDind());
 Ando.Build(Directory("./website"), o => o.WithEnv("CLOUDFLARE_API_TOKEN", Env("CLOUDFLARE_API_TOKEN")));
 ```
 
-The child is the same CLI that runs the parent, so `./ando-dev` starts a source build and not the `ando` on PATH. A child inherits `--yes` and `--no-env`. When the parent runs with `--ref`, the child gets the same `--ref` and runs from the matching folder under the directory you ran from, not under the temporary worktree. Its artifacts, env file and run record then stay in the project. Without `--ref`, nothing changes.
+The child is the same CLI that runs the parent, so `./ando-dev` starts a source build and not the `ando` on PATH. A child inherits `--yes`, `--no-env`, `--no-color` and `--cold` (so a cold run leaves no child container either). When the parent runs with `--ref`, the child gets the same `--ref` and runs from the matching folder under the directory you ran from, not under the temporary worktree. Its artifacts, env file and run record then stay in the project. Without `--ref`, nothing changes.
 
 `WithEnv(name, value, secret = false)` sets an environment variable in the child process only, never in the parent's. It can be repeated. When you use it, the child forwards exactly those variables into its containers instead of the variable names it inherits from the parent. This also holds with `--no-env`. The value is redacted in both builds when the name looks secret (TOKEN, PASSWORD, KEY and similar) or you pass `secret: true`.
 
@@ -57,13 +57,13 @@ Ando.Report("deploy tree", tree);
 
 ### Build Options
 
-| Option                          | Description                                                                                                                                                                                |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `WithVerbosity(string)`         | Set output verbosity level. Values: "Quiet" (errors only), "Minimal" (warnings and errors), "Normal" (default), "Detailed" (debug output).                                                 |
-| `ColdStart(bool)`               | Force a fresh container for this build, ignoring any warm container cache. Use when you need a clean environment or are debugging container state issues.                                  |
-| `WithDind(bool)`                | Enable Docker-in-Docker mode. Required when the child build needs to run Docker commands (e.g., building images, running docker-compose). Mounts the Docker socket into the container.     |
-| `WithImage(string)`             | Override the Docker image for this child build. Use when the child build requires different tools than the parent (e.g., Node.js build in a .NET project).                                 |
-| `WithEnv(string, string, bool)` | Set an environment variable in the child process only (repeatable). The child forwards exactly these variables into its containers. Redacted when the name looks secret or `secret: true`. |
+| Option                          | Description                                                                                                                                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WithVerbosity(string)`         | Set output verbosity level. Values: "Quiet" (errors only), "Minimal" (warnings and errors), "Normal" (default), "Detailed" (debug output).                                                              |
+| `ColdStart(bool)`               | Force a fresh container for this build, ignoring any warm container cache. Use when you need a clean environment or are debugging container state issues. Always on when the parent runs with `--cold`. |
+| `WithDind(bool)`                | Enable Docker-in-Docker mode. Required when the child build needs to run Docker commands (e.g., building images, running docker-compose). Mounts the Docker socket into the container.                  |
+| `WithImage(string)`             | Override the Docker image for this child build. Use when the child build requires different tools than the parent (e.g., Node.js build in a .NET project).                                              |
+| `WithEnv(string, string, bool)` | Set an environment variable in the child process only (repeatable). The child forwards exactly these variables into its containers. Redacted when the name looks secret or `secret: true`.              |
 
 ## Step model
 

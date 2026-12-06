@@ -39,7 +39,7 @@ Listed in the order of `ando help`. Commands marked **AI** need Claude and are n
 | `--no-env`                  | Do not load the environment file for this run, even with `readEnv: true` in `ando.config`. Cannot be combined with `--read-env`. |
 | `--verbosity <level>`       | Set output verbosity (quiet\|minimal\|normal\|detailed).                                                                         |
 | `--no-color`                | Disable colored output.                                                                                                          |
-| `--cold`                    | Use a fresh container and remove it when the run ends.                                                                           |
+| `--cold`                    | Use a fresh container and remove it when the run ends. `Ando.Build` child builds inherit it. See [Cold runs](#cold-runs).        |
 | `--image <image>`           | Use a custom Docker image.                                                                                                       |
 | `--dind`                    | Mount Docker socket for Docker-in-Docker builds.                                                                                 |
 | `--ref <commit\|tag>`       | Build that commit from a clean temporary checkout instead of the working tree. `Ando.Build` child builds get the same `--ref`.   |
@@ -60,6 +60,17 @@ What still uses the directory you ran `ando` from:
 - Artifact copies to the host (`Ando.CopyArtifactsToHost`).
 - Run records (`.ando/runs/`).
 - The build container, which is named after your project, so `--ref` runs reuse it.
+
+### Cold runs
+
+`--cold` removes the project's container before the run and again when it ends, also after a failure or Ctrl+C. `Ando.Build` child builds inherit `--cold` (also over `ColdStart(false)`), so a cold run leaves no child container either.
+
+Only Ctrl+C is handled. A run killed in another way (`kill`, `kill -9`, a closed terminal) cannot clean up, so its container stays:
+
+- The container name contains a hash of the build script. While the script is unchanged, the next run of the same script reuses the container, or replaces it with `--cold`, and `ando clean --container` removes it. For a child build, run that in the child's folder (with `-f <file>` when the child is not `build.csando`).
+- After the script changed, no run finds the old container. Remove it with `docker rm -f <name>` (`docker ps -a --filter name=ando-` lists them).
+
+`ando clean --scratch` covers only the scratch folder, never containers.
 
 ### Scratch folder
 
