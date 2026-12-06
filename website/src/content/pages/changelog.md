@@ -3,6 +3,13 @@ title: Changelog
 description: Release history and changelog for ANDO.
 ---
 
+## 0.9.171
+
+**2026-12-06**
+
+- Add `ando clean --scratch [--older-than <age>] [--dry-run]`: lists, or removes, what the every-run sweep would take from the scratch folder, with the same selection: `ando-project-*`, `ando-release-*`, `ando-child-*` and `ando-steptree-*` entries older than the age (`0`, `30m`, `12h`, `1d`; default `1d`), and `--ref` worktrees whose lock no running ando holds (age does not apply; after removing, `git worktree prune` runs in the current repository). Removal refuses an age under one hour, since only worktrees show whether a run is live; `--dry-run` lists any age. `--all` does not include it, because the scratch folder is shared by all projects
+- `ando clean --dry-run` lists what each target would remove and removes nothing (before, the flag was ignored and the artifacts were deleted). **Behavior change:** `ando clean` now refuses unknown options with exit code 1 instead of ignoring them
+
 ## 0.9.170
 
 **2026-12-04**

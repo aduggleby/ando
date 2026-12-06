@@ -51,7 +51,7 @@ Listed in the order of `ando help`. Commands marked **AI** need Claude and are n
 
 `ando run --ref v1.4.0` builds exactly that commit. ANDO checks it out into a temporary detached git worktree in its scratch folder, evaluates the build script from there, and copies only those files into the container. Edits in your working tree cannot change what is built. The worktree is removed when the run ends.
 
-The scratch folder holds `--ref` worktrees, the project tar copied into the build container, staged release assets and the small temporary folders of `Ando.Build` and `Ando.StepTree`. It is `$XDG_CACHE_HOME/ando/tmp`, else `~/.cache/ando/tmp`, so it is disk-backed even where `/tmp` is a small shared tmpfs. Set `ANDO_TMPDIR` to an absolute path to use another folder (a relative value is ignored; `TMPDIR` is ignored for these files, since it often points into `/tmp`). Each worktree has a lock file its run holds. At the start of every run ANDO removes leftovers of killed runs: worktrees whose lock no running ando holds, and `ando-project-*`, `ando-release-*`, `ando-child-*` and `ando-steptree-*` entries older than a day. A system temp folder such as `/tmp` is never swept. If the worktree cannot be created, the error shows git's message and the free disk space. Every run warns, without failing, when ANDO's files in the scratch folder take more than 20 GB or its disk has less than 5 GB free.
+The scratch folder holds `--ref` worktrees, the project tar copied into the build container, staged release assets and the small temporary folders of `Ando.Build` and `Ando.StepTree`. It is `$XDG_CACHE_HOME/ando/tmp`, else `~/.cache/ando/tmp`, so it is disk-backed even where `/tmp` is a small shared tmpfs. Set `ANDO_TMPDIR` to an absolute path to use another folder (a relative value is ignored; `TMPDIR` is ignored for these files, since it often points into `/tmp`). Each worktree has a lock file its run holds. At the start of every run ANDO removes leftovers of killed runs: worktrees whose lock no running ando holds, and `ando-project-*`, `ando-release-*`, `ando-child-*` and `ando-steptree-*` entries older than a day. A system temp folder such as `/tmp` is never swept. If the worktree cannot be created, the error shows git's message and the free disk space. Every run warns, without failing, when ANDO's files in the scratch folder take more than 20 GB or its disk has less than 5 GB free. `ando clean --scratch` lists or removes the same leftovers on demand (see [Clean Options](#clean-options)).
 
 What still uses the directory you ran `ando` from:
 
@@ -422,12 +422,24 @@ ANDO handles Ctrl+C in three stages:
 
 ## Clean Options
 
-| Flag          | Description                                                  |
-| ------------- | ------------------------------------------------------------ |
-| `--artifacts` | Remove the artifacts directory.                              |
-| `--temp`      | Remove temp directory.                                       |
-| `--container` | Remove the project's warm container (clears package caches). |
-| `--all`       | Remove all of the above.                                     |
+| Flag                 | Description                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `--artifacts`        | Remove the artifacts directory.                                                                                                |
+| `--temp`             | Remove temp directory.                                                                                                         |
+| `--container`        | Remove the project's warm container (clears package caches).                                                                   |
+| `--all`              | Remove all of the above.                                                                                                       |
+| `--scratch`          | Remove leftovers of killed runs in the ANDO scratch folder (see below). Not part of `--all`.                                   |
+| `--older-than <age>` | With `--scratch`: minimum age, `0` or a whole number with `m`, `h` or `d` (`30m`, `12h`, `1d`, at most `3650d`). Default `1d`. |
+| `--dry-run`          | List what would be removed and remove nothing (all targets).                                                                   |
+
+### Scratch leftovers
+
+`ando clean --scratch` lists or removes what the sweep at the start of every run would take from the scratch folder (`~/.cache/ando/tmp`, or `ANDO_TMPDIR`), using the same selection:
+
+- `ando-project-*`, `ando-release-*`, `ando-child-*` and `ando-steptree-*` entries whose last write (of the top-level entry) is at least `--older-than` ago. The automatic sweep uses one day.
+- `--ref` worktrees (`ando-ref-*`) whose lock file no running ando holds. Age does not apply to them: a held worktree is kept and listed as held, and a folder without lock file is listed and never removed. After removing, ANDO runs `git worktree prune` in the git repository of the current directory, if there is one; other repositories drop their records at their next `--ref` run.
+
+The scratch folder is shared by all projects of the user, so `--all` never includes it. Only worktrees have a lock that shows a running ando, so removal refuses an age under one hour; `--dry-run` lists any age, for example `ando clean --scratch --older-than 0 --dry-run` right after a killed run. A system temp folder such as `/tmp` is never listed or swept. The exit code is 1 when removal was refused or an entry could not be removed.
 
 ### When to clean
 

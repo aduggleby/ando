@@ -173,6 +173,68 @@ public sealed class RefWorktree : IAsyncDisposable
         }
     }
 
+    /// <summary>State of an ando-ref-* worktree in the scratch folder.</summary>
+    internal enum WorktreeState
+    {
+        /// <summary>A running ando holds its lock.</summary>
+        Held,
+        /// <summary>Its lock file exists and no running ando holds it: <see cref="SweepStaleAsync"/> removes it.</summary>
+        Stale,
+        /// <summary>A folder without lock file: no sweep touches it.</summary>
+        NoLock,
+    }
+
+    /// <summary>
+    /// Lists the ando-ref-* worktrees in <paramref name="scratchRoot"/> (a lock file without
+    /// folder counts as a stale entry). Checking a lock takes it for a moment, as the sweep does.
+    /// Empty for a system temp folder or a missing or unreadable folder.
+    /// </summary>
+    internal static IReadOnlyList<(string Path, WorktreeState State)> ListWorktrees(string scratchRoot)
+    {
+        if (HostScratch.IsSystemTemp(scratchRoot) || !Directory.Exists(scratchRoot))
+        {
+            return [];
+        }
+
+        string[] names;
+        try
+        {
+            names = Directory.EnumerateFileSystemEntries(scratchRoot, Prefix + "*")
+                .Select(e => System.IO.Path.GetFileName(e))
+                .Where(HostScratch.IsWorktreeName)
+                .Select(n => n.EndsWith(".lock", StringComparison.Ordinal) ? n[..^".lock".Length] : n)
+                .Distinct()
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+
+        var result = new List<(string, WorktreeState)>();
+        foreach (var name in names)
+        {
+            var path = System.IO.Path.Combine(scratchRoot, name);
+            if (!File.Exists(path + ".lock"))
+            {
+                result.Add((path, WorktreeState.NoLock));
+                continue;
+            }
+            using var stream = TryLock(path + ".lock", quiet: true);
+            result.Add((path, stream == null ? WorktreeState.Held : WorktreeState.Stale));
+        }
+        return result;
+    }
+
+    /// <summary>The top folder of the git repository containing <paramref name="directory"/>, or null.</summary>
+    internal static Task<string?> FindRepoRootAsync(string directory, IBuildLogger logger) =>
+        GitOutputAsync(logger, directory, "rev-parse", "--show-toplevel");
+
+    /// <summary>Runs <c>git worktree prune</c> in <paramref name="repoRoot"/>. True when git succeeded.</summary>
+    internal static async Task<bool> PruneAsync(string repoRoot, IBuildLogger logger) =>
+        (await GitAsync(logger, repoRoot, "worktree", "prune")).Success;
+
     /// <summary>Removes the worktree.</summary>
     public async ValueTask DisposeAsync()
     {

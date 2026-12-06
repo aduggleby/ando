@@ -103,7 +103,7 @@ public static class HostScratch
             if (size > maxBytes)
             {
                 return $"ANDO's files in the scratch folder {root} (ando-ref-*, ando-project-*, ando-release-*, ando-child-*, ando-steptree-*) take {Gb(size)} (more than {Gb(maxBytes)}). " +
-                    $"Entries no running ando uses can be removed. Set {EnvVar} to use another folder.";
+                    $"Entries no running ando uses can be removed; `ando clean --scratch --older-than 1h --dry-run` lists them. Set {EnvVar} to use another folder.";
             }
             var free = new DriveInfo(root).AvailableFreeSpace;
             if (free < minFreeBytes)
@@ -122,24 +122,10 @@ public static class HostScratch
 
     // Total size of ANDO's top-level entries only, so a shared folder never gets
     // walked or blamed for other tools' files.
-    private static long AndoEntriesSize(string root)
-    {
-        var options = new EnumerationOptions
-        {
-            RecurseSubdirectories = true,
-            IgnoreInaccessible = true,
-            AttributesToSkip = FileAttributes.ReparsePoint,
-        };
-        long total = 0;
-        foreach (var entry in new DirectoryInfo(root).EnumerateFileSystemInfos())
-        {
-            if (!IsAndoEntry(entry.Name)) continue;
-            total += entry is DirectoryInfo dir
-                ? dir.EnumerateFiles("*", options).Sum(f => f.Length)
-                : ((FileInfo)entry).Length;
-        }
-        return total;
-    }
+    private static long AndoEntriesSize(string root) =>
+        new DirectoryInfo(root).EnumerateFileSystemInfos()
+            .Where(entry => IsAndoEntry(entry.Name))
+            .Sum(EntrySize);
 
     /// <summary>
     /// Creates a new, empty folder <c>&lt;prefix&gt;&lt;32 hex&gt;</c> in the scratch folder.
@@ -156,40 +142,81 @@ public static class HostScratch
     internal static bool IsAndoEntry(string name) =>
         WorktreeName.IsMatch(name) || ProjectFileName.IsMatch(name) || ReleaseDirName.IsMatch(name);
 
+    /// <summary>Age after which the every-run sweep removes an entry.</summary>
+    public static readonly TimeSpan SweepAge = TimeSpan.FromDays(1);
+
     /// <summary>
-    /// Removes ando-project-*, ando-release-*, ando-child-* and ando-steptree-* entries older than <paramref name="maxAge"/>
-    /// (default one day): leftovers of killed runs, since a live run deletes its own within
-    /// minutes. Never touches a system temp folder. Never throws.
+    /// The ando-project-*, ando-release-*, ando-child-* and ando-steptree-* entries in
+    /// <paramref name="root"/> whose last write is at least <paramref name="minAge"/> ago,
+    /// oldest first. ando-ref-* worktrees are never included: they go by their lock.
+    /// Empty when the folder is missing or unreadable. Never throws.
+    /// </summary>
+    internal static IReadOnlyList<FileSystemInfo> FindOldEntries(string root, TimeSpan minAge)
+    {
+        var cutoff = DateTime.UtcNow - minAge;
+        try
+        {
+            return new DirectoryInfo(root).EnumerateFileSystemInfos()
+                .Where(entry => entry is DirectoryInfo
+                    ? ReleaseDirName.IsMatch(entry.Name)
+                    : ProjectFileName.IsMatch(entry.Name))
+                .Where(entry => entry.LastWriteTimeUtc <= cutoff)
+                .OrderBy(entry => entry.LastWriteTimeUtc)
+                .ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return []; // Folder missing or unreadable: nothing to sweep.
+        }
+    }
+
+    /// <summary>Deletes a file or folder found by <see cref="FindOldEntries"/>. False when it could not.</summary>
+    internal static bool TryDelete(FileSystemInfo entry)
+    {
+        try
+        {
+            if (entry is DirectoryInfo dir) dir.Delete(recursive: true);
+            else entry.Delete();
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Size in bytes of a file or folder (recursive, symlinks not followed). 0 when unreadable.</summary>
+    internal static long EntrySize(FileSystemInfo entry)
+    {
+        try
+        {
+            return entry is DirectoryInfo dir
+                ? dir.EnumerateFiles("*", new EnumerationOptions
+                {
+                    RecurseSubdirectories = true,
+                    IgnoreInaccessible = true,
+                    AttributesToSkip = FileAttributes.ReparsePoint,
+                }).Sum(f => f.Length)
+                : ((FileInfo)entry).Length;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>
+    /// Removes the entries <see cref="FindOldEntries"/> returns for <paramref name="maxAge"/>
+    /// (default <see cref="SweepAge"/>): leftovers of killed runs, since a live run deletes its own
+    /// within minutes. Never touches a system temp folder. Never throws. `ando clean --scratch`
+    /// uses the same selection.
     /// </summary>
     internal static void SweepOldFiles(string root, TimeSpan? maxAge = null)
     {
         if (IsSystemTemp(root)) return;
-        var cutoff = DateTime.UtcNow - (maxAge ?? TimeSpan.FromDays(1));
-        try
+        foreach (var entry in FindOldEntries(root, maxAge ?? SweepAge))
         {
-            foreach (var entry in new DirectoryInfo(root).EnumerateFileSystemInfos())
-            {
-                var ours = entry is DirectoryInfo
-                    ? ReleaseDirName.IsMatch(entry.Name)
-                    : ProjectFileName.IsMatch(entry.Name);
-                if (!ours || entry.LastWriteTimeUtc > cutoff)
-                {
-                    continue;
-                }
-                try
-                {
-                    if (entry is DirectoryInfo dir) dir.Delete(recursive: true);
-                    else entry.Delete();
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    // Try again next run.
-                }
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Folder missing or unreadable: nothing to sweep.
+            TryDelete(entry); // A failure is tried again next run.
         }
     }
 

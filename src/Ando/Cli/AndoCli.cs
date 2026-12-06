@@ -1142,10 +1142,59 @@ public class AndoCli : IDisposable
         return await command.ExecuteAsync(all, dryRun, bumpType, includePublish: false, commandName: "ship");
     }
 
+    // Options `ando clean` accepts: switches, and options followed by a value.
+    private static readonly string[] CleanFlags =
+        ["--artifacts", "--temp", "--container", "--all", "--scratch", "--dry-run", "--no-color"];
+    private static readonly string[] CleanFlagsWithValue = ["-f", "--file", "--verbosity", "--older-than"];
+
+    // Returns the error for an invalid clean command line, or null. args[0] is "clean".
+    internal static string? FindCleanFlagError(string[] args)
+    {
+        for (var i = 1; i < args.Length; i++)
+        {
+            var arg = args[i];
+            if (CleanFlagsWithValue.Contains(arg))
+            {
+                if (i + 1 >= args.Length || args[i + 1].StartsWith("--"))
+                {
+                    return $"{arg} needs a value.";
+                }
+                i++;
+            }
+            else if (!CleanFlags.Contains(arg))
+            {
+                return $"Unknown option for clean: {arg}. Valid options: {string.Join(", ", CleanFlags.Concat(CleanFlagsWithValue).Order())}";
+            }
+        }
+        var olderThanIndex = Array.IndexOf(args, "--older-than");
+        if (olderThanIndex >= 0)
+        {
+            if (!args.Contains("--scratch"))
+            {
+                return "--older-than works only with --scratch.";
+            }
+            if (!ScratchCleanCommand.TryParseAge(args[olderThanIndex + 1], out _))
+            {
+                return $"--older-than {args[olderThanIndex + 1]}: use 0 or a whole number with m, h or d (for example 30m, 12h, 1d; at most 3650d).";
+            }
+        }
+        return null;
+    }
+
     // Handles the 'clean' command which removes build artifacts and caches.
     // Supports selective cleanup via flags, or cleans artifacts+temp by default.
+    // --dry-run lists what would be removed for every target and removes nothing.
     private async Task<int> CleanCommandAsync()
     {
+        var flagError = FindCleanFlagError(_args);
+        if (flagError != null)
+        {
+            _logger.Error(flagError);
+            return 1;
+        }
+
+        var dryRun = HasFlag("--dry-run");
+        var verb = dryRun ? "Would remove" : "Removed";
         var scriptPath = FindBuildScript();
         var rootPath = Path.GetDirectoryName(scriptPath) ?? Environment.CurrentDirectory;
 
@@ -1153,13 +1202,15 @@ public class AndoCli : IDisposable
         // Useful when you need a fresh build environment.
         if (HasFlag("--container") || HasFlag("--all"))
         {
-            var dockerManager = new DockerManager(_logger);
             // Container name requires build script to compute MD5 hash.
             if (scriptPath != null)
             {
                 var containerName = GetContainerName(rootPath, scriptPath);
-                await dockerManager.RemoveContainerAsync(containerName);
-                _logger.Info($"Removed container: {containerName}");
+                if (!dryRun)
+                {
+                    await new DockerManager(_logger).RemoveContainerAsync(containerName);
+                }
+                _logger.Info($"{verb} container: {containerName}");
             }
             else
             {
@@ -1174,8 +1225,8 @@ public class AndoCli : IDisposable
             var artifactsPath = Path.Combine(rootPath, "artifacts");
             if (Directory.Exists(artifactsPath))
             {
-                Directory.Delete(artifactsPath, recursive: true);
-                _logger.Info($"Removed: {artifactsPath}");
+                if (!dryRun) Directory.Delete(artifactsPath, recursive: true);
+                _logger.Info($"{verb}: {artifactsPath}");
             }
         }
 
@@ -1186,9 +1237,22 @@ public class AndoCli : IDisposable
             var tempPath = Path.Combine(rootPath, ".ando", "tmp");
             if (Directory.Exists(tempPath))
             {
-                Directory.Delete(tempPath, recursive: true);
-                _logger.Info($"Removed: {tempPath}");
+                if (!dryRun) Directory.Delete(tempPath, recursive: true);
+                _logger.Info($"{verb}: {tempPath}");
             }
+        }
+
+        // Leftovers of killed runs in the scratch folder, which every project of this user
+        // shares. Only with an explicit --scratch: --all stays project-scoped.
+        if (HasFlag("--scratch"))
+        {
+            var olderThan = HostScratch.SweepAge;
+            if (GetFlagValue("--older-than") is { } value)
+            {
+                ScratchCleanCommand.TryParseAge(value, out olderThan);
+            }
+            var repoRoot = dryRun ? null : await RefWorktree.FindRepoRootAsync(Environment.CurrentDirectory, _logger);
+            return await ScratchCleanCommand.ExecuteAsync(HostScratch.Root(), olderThan, dryRun, repoRoot, _logger);
         }
 
         return 0;
@@ -1199,7 +1263,7 @@ public class AndoCli : IDisposable
     private bool HasAnyCleanFlags()
     {
         return HasFlag("--artifacts") || HasFlag("--temp") ||
-               HasFlag("--container") || HasFlag("--all");
+               HasFlag("--container") || HasFlag("--all") || HasFlag("--scratch");
     }
 
     // Generates a deterministic container name using the project directory
@@ -1372,6 +1436,11 @@ public class AndoCli : IDisposable
         Console.WriteLine("  --container         Remove the project's warm Docker container (clears caches)");
         Console.WriteLine("  --all               Remove all of the above");
         Console.WriteLine("  (no flags)          Default: remove artifacts and temp only");
+        Console.WriteLine("  --scratch           Remove leftovers of killed runs in the scratch folder (~/.cache/ando/tmp");
+        Console.WriteLine("                      or ANDO_TMPDIR, shared by all projects; not part of --all)");
+        Console.WriteLine("  --older-than <age>  With --scratch: minimum age, 0 or e.g. 30m, 12h, 1d (default 1d).");
+        Console.WriteLine("                      Removal needs at least 1h; --ref worktrees go by their lock, not age");
+        Console.WriteLine("  --dry-run           List what would be removed, remove nothing");
         Console.WriteLine();
         Console.WriteLine("Hook Check:");
         Console.WriteLine("  Compiles hooks against the hook API (Root, Log, Shell, Env, Directory); runs nothing.");
@@ -1395,6 +1464,7 @@ public class AndoCli : IDisposable
         Console.WriteLine("  ando ship minor --all         Ship with minor bump, skip checklist");
         Console.WriteLine("  ando clean                    Remove artifacts and temp files");
         Console.WriteLine("  ando clean --all              Remove everything including container");
+        Console.WriteLine("  ando clean --scratch --older-than 0 --dry-run  List every scratch leftover");
         Console.WriteLine("  ando hook check               Compile all hook scripts without running them");
         Console.WriteLine();
         Console.WriteLine("Exit Codes:");
