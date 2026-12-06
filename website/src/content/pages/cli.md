@@ -31,27 +31,27 @@ Listed in the order of `ando help`. Commands marked **AI** need Claude and are n
 
 ## Run Options
 
-| Flag                        | Description                                                                                                                                                                                                                                                                                                                                  |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `-f, --file <file>`         | Use a specific build file instead of build.csando.                                                                                                                                                                                                                                                                                           |
-| `-p, --profile <profiles>`  | Activate build profiles (comma-separated).                                                                                                                                                                                                                                                                                                   |
-| `--read-env`                | Load environment file without prompting.                                                                                                                                                                                                                                                                                                     |
-| `--no-env`                  | Do not load the environment file for this run, even with `readEnv: true` in `ando.config`. Cannot be combined with `--read-env`.                                                                                                                                                                                                             |
-| `--verbosity <level>`       | Set output verbosity (quiet\|minimal\|normal\|detailed).                                                                                                                                                                                                                                                                                     |
-| `--no-color`                | Disable colored output.                                                                                                                                                                                                                                                                                                                      |
-| `--cold`                    | Use a fresh container and remove it when the run ends.                                                                                                                                                                                                                                                                                       |
-| `--image <image>`           | Use a custom Docker image.                                                                                                                                                                                                                                                                                                                   |
-| `--dind`                    | Mount Docker socket for Docker-in-Docker builds.                                                                                                                                                                                                                                                                                             |
-| `--ref <commit\|tag>`       | Build that commit from a clean temporary checkout instead of the working tree. `Ando.Build` child builds get the same `--ref`.                                                                                                                                                                                                               |
-| `--yes`                     | Accept every `Ando.Confirm` prompt (also in `Ando.Build` child builds).                                                                                                                                                                                                                                                                      |
-| `--dry-run`                 | Evaluate the script and print the step tree without running anything.                                                                                                                                                                                                                                                                        |
-| `--record-path-file <file>` | Write the absolute path of the run record (one line) to `<file>`, relative to the invocation directory (the folder of the build script). An existing file at that path is deleted when the run starts, so a failed run, an early exit or `--dry-run` never leaves an old path behind; nothing is written if the record could not be written. |
+| Flag                        | Description                                                                                                                      |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `-f, --file <file>`         | Use a specific build file instead of build.csando.                                                                               |
+| `-p, --profile <profiles>`  | Activate build profiles (comma-separated).                                                                                       |
+| `--read-env`                | Load environment file without prompting.                                                                                         |
+| `--no-env`                  | Do not load the environment file for this run, even with `readEnv: true` in `ando.config`. Cannot be combined with `--read-env`. |
+| `--verbosity <level>`       | Set output verbosity (quiet\|minimal\|normal\|detailed).                                                                         |
+| `--no-color`                | Disable colored output.                                                                                                          |
+| `--cold`                    | Use a fresh container and remove it when the run ends.                                                                           |
+| `--image <image>`           | Use a custom Docker image.                                                                                                       |
+| `--dind`                    | Mount Docker socket for Docker-in-Docker builds.                                                                                 |
+| `--ref <commit\|tag>`       | Build that commit from a clean temporary checkout instead of the working tree. `Ando.Build` child builds get the same `--ref`.   |
+| `--yes`                     | Accept every `Ando.Confirm` prompt (also in `Ando.Build` child builds).                                                          |
+| `--dry-run`                 | Evaluate the script and print the step tree without running anything.                                                            |
+| `--record-path-file <file>` | Write the absolute path of the run record to `<file>` (see [Run records](#run-records)).                                         |
 
 ### Building a specific commit (`--ref`)
 
-`ando run --ref v1.4.0` builds exactly that commit. ANDO checks it out into a temporary detached git worktree in its scratch folder, evaluates the build script from there, and copies only those files into the container. Edits in your working tree cannot change what is built. The worktree is removed when the run ends.
+`ando run --ref v1.4.0` builds exactly that commit. ANDO checks it out into a temporary detached git worktree in its [scratch folder](#scratch-folder), evaluates the build script from there, and copies only those files into the container. Edits in your working tree cannot change what is built. The worktree is removed when the run ends.
 
-The scratch folder holds `--ref` worktrees, the project tar copied into the build container, staged release assets and the small temporary folders of `Ando.Build` and `Ando.StepTree`. It is `$XDG_CACHE_HOME/ando/tmp`, else `~/.cache/ando/tmp`, so it is disk-backed even where `/tmp` is a small shared tmpfs. Set `ANDO_TMPDIR` to an absolute path to use another folder (a relative value is ignored; `TMPDIR` is ignored for these files, since it often points into `/tmp`). Each worktree has a lock file its run holds. At the start of every run ANDO removes leftovers of killed runs: worktrees whose lock no running ando holds, and `ando-project-*`, `ando-release-*`, `ando-child-*` and `ando-steptree-*` entries older than a day. A system temp folder such as `/tmp` is never swept. If the worktree cannot be created, the error shows git's message and the free disk space. Every run warns, without failing, when ANDO's files in the scratch folder take more than 20 GB or its disk has less than 5 GB free. `ando clean --scratch` lists or removes the same leftovers on demand (see [Clean Options](#clean-options)).
+`--ref` needs a git repository, a commit that exists, and a build script that exists in that commit. `Git.Commit`, `Git.ShortCommit`, `Git.LastTag` and `Git.ChangedSince` refer to the checked-out commit, and `Git.RequireClean` always passes.
 
 What still uses the directory you ran `ando` from:
 
@@ -61,9 +61,26 @@ What still uses the directory you ran `ando` from:
 - Run records (`.ando/runs/`).
 - The build container, which is named after your project, so `--ref` runs reuse it.
 
-`Git.Commit`, `Git.ShortCommit`, `Git.LastTag` and `Git.ChangedSince` refer to the checked-out commit, and `Git.RequireClean` always passes. `--ref` needs a git repository, a commit that exists, and a build script that exists in that commit.
+### Scratch folder
 
-The build container never contains `.git`, in `--ref` runs and normal runs alike (ANDO copies the project without it). So SourceLink, `git describe` and any git command inside the container do not work; ANDO's `Git.*` operations run on the host and do work. `Dotnet.Build`, `Dotnet.Publish`, `Dotnet.Test` (when it builds) and `Nuget.Pack` therefore pass `-p:SourceRevisionId=<full commit>` automatically (the value of `Git.Commit`, HEAD of the source root, the `--ref` commit with `--ref`), so `InformationalVersion` gets `+<sha>`. Outside a git repository nothing is added. Use `WithSourceRevision(sha)` to set it yourself.
+The scratch folder holds `--ref` worktrees, the project tar copied into the build container, staged release assets and the small temporary folders of `Ando.Build` and `Ando.StepTree`.
+
+- **Location:** `$XDG_CACHE_HOME/ando/tmp`, else `~/.cache/ando/tmp`, so it is disk-backed even where `/tmp` is a small shared tmpfs.
+- **Override:** set `ANDO_TMPDIR` to an absolute path to use another folder. A relative value is ignored. `TMPDIR` is ignored for these files, since it often points into `/tmp`.
+- **Cleanup at the start of every run:** ANDO removes leftovers of killed runs. Each worktree has a lock file its run holds, so worktrees whose lock no running ando holds are removed, as are `ando-project-*`, `ando-release-*`, `ando-child-*` and `ando-steptree-*` entries older than a day. A system temp folder such as `/tmp` is never swept.
+- **Warnings:** every run warns, without failing, when ANDO's files in the scratch folder take more than 20 GB or its disk has less than 5 GB free.
+- **Errors:** if the worktree cannot be created, the error shows git's message and the free disk space.
+- **On demand:** `ando clean --scratch` lists or removes the same leftovers (see [Scratch leftovers](#scratch-leftovers)).
+
+### No `.git` in the container
+
+The build container never contains `.git`, in `--ref` runs and normal runs alike (ANDO copies the project without it). So SourceLink, `git describe` and any git command inside the container do not work. ANDO's `Git.*` operations run on the host and do work.
+
+`Dotnet.Build`, `Dotnet.Publish`, `Dotnet.Test` (when it builds) and `Nuget.Pack` therefore pass `-p:SourceRevisionId=<full commit>` automatically, so `InformationalVersion` gets `+<sha>`.
+
+- The value is that of `Git.Commit`: HEAD of the source root, or the `--ref` commit with `--ref`.
+- Outside a git repository nothing is added.
+- Use `WithSourceRevision(sha)` to set it yourself.
 
 ### Confirmations (`--yes`)
 
@@ -71,11 +88,36 @@ The build container never contains `.git`, in `--ref` runs and normal runs alike
 
 ### Previewing a run (`--dry-run`)
 
-`ando run -p deploy --dry-run` evaluates the build script (profiles and environment files apply as usual) and prints the registered steps, with nested `Ando.Block` steps indented, their `on failure:` steps and the `finally (runs last-registered first):` steps. Nothing is executed and no container is created or started; the exit code is 0. The bodies of `Ando.When` and `Ando.Defer` are C# that only runs during the build, so each shows as one line. `Ando.Require` shows its message followed by `(checked at run time)`, for example `Ando.Require (Database has pending migrations) (checked at run time)`: the condition is not evaluated in a dry run, so the line is not a failure. `ando run` rejects options it does not know, so a typo such as `--dry-rn` fails instead of starting a real run.
+`ando run -p deploy --dry-run` evaluates the build script (profiles and environment files apply as usual) and prints the registered steps. Nothing is executed and no container is created or started; the exit code is 0.
 
-A dry run does not need your secrets. When the script reads a required environment variable that is not set (`Env("NAME")`, or the credentials read by `Cloudflare.EnsureAuthenticated`, `Nuget.EnsureAuthenticated`, `Azure.LoginWithServicePrincipal` and similar operations), the dry run uses the placeholder `<NAME>` instead of failing or prompting, and after the step tree prints one warning with the names (never values): `Dry run: these required environment variables are not set; placeholders were used: A, B. A real run fails without them.` The exit code stays 0. A placeholder can show up in the tree (for example as a project name), and code that parses the value (`int.Parse(Env("PORT"))`) can still fail; then the run fails as before (exit code 5, or 2 when a placeholder is used as a file path) and the warning still names the variables. Real runs are unchanged and still fail on a missing variable. `Env("NAME", required: false)` still returns `null`. `Ando.StepTree` is strict: its dry-run child gets no placeholders, so a missing variable fails that step as before and a compared tree never contains placeholders. Hook scripts are not affected.
+The step tree shows:
 
-The script's top-level code really runs during a dry run: only registered steps are skipped. Values evaluated while the script loads (`Git.Commit`, `Docker.IsAvailable()`, file reads) are computed on the host, and anything the script starts itself, for example a process through `ProcessStartInfo` or `File.Delete`, happens for real and does not show in the tree. Use ANDO operations (`Dotnet.Build`, `Shell.Run`, ...) for work that should run as a step.
+- Nested `Ando.Block` steps, indented, with their `on failure:` steps and the `finally (runs last-registered first):` steps.
+- One line each for `Ando.When` and `Ando.Defer`, because their bodies are C# that only runs during the build.
+- `Ando.Require` as its message followed by `(checked at run time)`, for example `Ando.Require (Database has pending migrations) (checked at run time)`. The condition is not evaluated in a dry run, so the line is not a failure.
+
+`ando run` rejects options it does not know, so a typo such as `--dry-rn` fails instead of starting a real run.
+
+#### Placeholders for missing secrets
+
+A dry run does not need your secrets. When the script reads a required environment variable that is not set (`Env("NAME")`, or the credentials read by `Cloudflare.EnsureAuthenticated`, `Nuget.EnsureAuthenticated`, `Azure.LoginWithServicePrincipal` and similar operations), the dry run uses the placeholder `<NAME>` instead of failing or prompting. After the step tree it prints one warning with the names (never values):
+
+```text
+Dry run: these required environment variables are not set; placeholders were used: A, B. A real run fails without them.
+```
+
+The exit code stays 0. Limits:
+
+- A placeholder can show up in the tree, for example as a project name.
+- Code that parses the value (`int.Parse(Env("PORT"))`) can still fail. The run then fails as before (exit code 5, or 2 when a placeholder is used as a file path) and the warning still names the variables.
+- Real runs are unchanged and still fail on a missing variable.
+- `Env("NAME", required: false)` still returns `null`.
+- `Ando.StepTree` is strict: its dry-run child gets no placeholders, so a missing variable fails that step as before and a compared tree never contains placeholders.
+- Hook scripts are not affected.
+
+#### What really runs
+
+The script's top-level code really runs during a dry run: only registered steps are skipped. Values evaluated while the script loads (`Git.Commit`, `Docker.IsAvailable()`, file reads) are computed on the host. Anything the script starts itself, for example a process through `ProcessStartInfo` or `File.Delete`, happens for real and does not show in the tree. Use ANDO operations (`Dotnet.Build`, `Shell.Run`, ...) for work that should run as a step.
 
 ### Exit codes
 
@@ -95,17 +137,36 @@ The script's top-level code really runs during a dry run: only registered steps 
 
 ### Run locks
 
-Only one run can use a build container at a time. A run takes an exclusive lock on `~/.ando/locks/container-<container-name>.lock` (`Ando.Lock` names use `name-<name>.lock`) before it removes the container (`--cold`) or clears its Azure profile; a second run of the same script fails at once with exit code 9 and names the container. The container name comes from the folder and the script, so a `--ref` run and a plain run of the same script exclude each other, and so does a child build that runs the same script from the same folder as its parent. Set `ANDO_LOCK_DIR` to use another lock folder (the test suite does). `--dry-run` takes no lock. The operating system releases the lock when the process ends, even after a crash. Builds on the ANDO server run in their own containers and are not affected.
+Only one run can use a build container at a time.
 
-`Ando.Lock("name")` adds a named lock, for example so only one release runs at a time (see [`Ando.Lock`](/providers/ando#lock)).
+- A run takes an exclusive lock on `~/.ando/locks/container-<container-name>.lock` before it removes the container (`--cold`) or clears its Azure profile. `Ando.Lock` names use `name-<name>.lock`.
+- A second run of the same script fails at once with exit code 9 and names the container.
+- The container name comes from the folder and the script, so a `--ref` run and a plain run of the same script exclude each other, and so does a child build that runs the same script from the same folder as its parent.
+- Set `ANDO_LOCK_DIR` to use another lock folder (the test suite does).
+- `--dry-run` takes no lock.
+- The operating system releases the lock when the process ends, even after a crash.
+- Builds on the ANDO server run in their own containers and are not affected.
+
+`Ando.Lock("name")` adds a named lock, for example so only one release runs at a time (see [`Ando.Lock`](/providers/ando#locks)).
 
 ### Artifact copy failures
 
-`Ando.CopyArtifactsToHost` and `Ando.CopyZippedArtifactsToHost` copy after the last step. If a copy fails (a refused destination, a destination that cannot be deleted, a failed `docker cp`), the error is logged, the run exits with 1 and the run record has `"success": false` and an `artifact-copy-failed` entry under `reports`. Earlier versions logged a warning and exited with 0. To copy in step order and fail that step, use [`Ando.CopyToHost`](/providers/ando#copytohost).
+`Ando.CopyArtifactsToHost` and `Ando.CopyZippedArtifactsToHost` copy after the last step. If a copy fails (a refused destination, a destination that cannot be deleted, a failed `docker cp`):
+
+- The error is logged and the run exits with 1.
+- The run record has `"success": false` and an `artifact-copy-failed` entry under `reports`.
+
+Earlier versions logged a warning and exited with 0. To copy in step order and fail that step, use [`Ando.CopyToHost`](/providers/ando#copytohost).
 
 ### Run records
 
-Every `ando run` writes `.ando/runs/<utc-time>.json` in the directory you ran from. It lists the steps that ran (including steps in blocks and on-failure and finally steps) with start, end, result, error, nesting depth and a `cleanup` flag, plus the values added with `Ando.Report`. `.ando/runs/` has its own `.gitignore`. Values of environment variables whose names look secret (SECRET, PASSWORD, TOKEN, KEY, and similar) are redacted in console output, the build log and run records.
+Every `ando run` writes `.ando/runs/<utc-time>.json` in the directory you ran from. `.ando/runs/` has its own `.gitignore`.
+
+- It lists the steps that ran (including steps in blocks and on-failure and finally steps) with start, end, result, error, nesting depth and a `cleanup` flag.
+- It also holds the values added with `Ando.Report`.
+- `--record-path-file <file>` writes the absolute path of the run record (one line) to `<file>`, relative to the invocation directory (the folder of the build script).
+- An existing file at that path is deleted when the run starts, so a failed run, an early exit or `--dry-run` never leaves an old path behind. Nothing is written if the record could not be written.
+- Values of environment variables whose names look secret (SECRET, PASSWORD, TOKEN, KEY, and similar) are redacted in console output, the build log and run records.
 
 ## Docker-in-Docker (DIND)
 
@@ -407,9 +468,18 @@ var result = await Shell.RunAsync("dotnet", "test", "--no-build");
 if (result.ExitCode != 0) throw new Exception("Tests failed");
 ```
 
-**Checking hooks:** `ando hook check [file...]` compiles hook scripts against the hook API without running them and prints `OK` or the compile errors per file (exit code 0 when all compile, 1 on compile errors, 2 when a named file is missing). Without files it checks every hook ANDO runs in the current directory, in `./scripts/` and the project root. A root hook shadowed by `scripts/` with the same name never runs: ANDO warns about it when hooks run, and `hook check` reports it without compiling it. It also warns, without compiling, about `ando-pre-*`/`ando-post-*` files for commands that run no hooks (such as `ando-pre-run.csando`). Hooks use a different API than build scripts, so `ando run -f` and `ando verify -f` refuse the file names ANDO runs as hooks (`ando-pre.csando`, `ando-post.csando` and `ando-pre-`/`ando-post-<command>.csando` for bump, commit, docs, release and ship; case-sensitive) with exit code 2 and point to `ando hook check`. Other names, such as `ando-post-deploy.csando`, are ordinary build scripts.
-
 👉 **[See full Hooks documentation](/hooks)** for file locations, available APIs, environment variables, and more examples.
+
+### Checking hooks
+
+`ando hook check [file...]` compiles hook scripts against the hook API without running them and prints `OK` or the compile errors per file.
+
+- **Exit codes:** 0 when all compile, 1 on compile errors, 2 when a named file is missing.
+- **Without files:** it checks every hook ANDO runs in the current directory, in `./scripts/` and the project root.
+- **Shadowed hooks:** a root hook shadowed by `scripts/` with the same name never runs. ANDO warns about it when hooks run, and `hook check` reports it without compiling it.
+- **Unused hook names:** it also warns, without compiling, about `ando-pre-*`/`ando-post-*` files for commands that run no hooks (such as `ando-pre-run.csando`).
+
+Hooks use a different API than build scripts, so `ando run -f` and `ando verify -f` refuse the file names ANDO runs as hooks with exit code 2 and point to `ando hook check`. The refused names are `ando-pre.csando`, `ando-post.csando` and `ando-pre-`/`ando-post-<command>.csando` for bump, commit, docs, release and ship (case-sensitive). Other names, such as `ando-post-deploy.csando`, are ordinary build scripts.
 
 ## Cancellation (Ctrl+C)
 
@@ -417,8 +487,15 @@ ANDO handles Ctrl+C in three stages:
 
 - **First Ctrl+C** - Stops the running step (it is marked cancelled) and any command it left running in the build container, then runs the on-failure and finally steps. Commands started from then on ignore further Ctrl+C presses.
 - **Second Ctrl+C** - Prints a warning. Cleanup keeps running.
-- **Third Ctrl+C** - Exits immediately (exit code 130) and skips the remaining cleanup. Before exiting, ANDO makes a best-effort attempt (at most 5 seconds) to remove the `--ref` worktree and writes the run record with `"aborted": true` (the step that was running is recorded with the error `aborted`). The run's temporary Azure profile is removed with the container for `--cold` runs, and at the start of the next run for warm containers.
+- **Third Ctrl+C** - Exits immediately (exit code 130) and skips the remaining cleanup.
 - **Exit code** - A run interrupted with Ctrl+C exits with 130, whether the cleanup finished or the third press forced the exit, so scripts can tell an abort from a failure (exit 1).
+
+On the third press, before exiting, ANDO:
+
+- Makes a best-effort attempt (at most 5 seconds) to remove the `--ref` worktree.
+- Writes the run record with `"aborted": true`. The step that was running is recorded with the error `aborted`.
+
+When the third press skips the cleanup, the run's temporary Azure profile is still removed: with the container for `--cold` runs, and at the start of the next run for warm containers.
 
 ## Clean Options
 
@@ -439,7 +516,12 @@ ANDO handles Ctrl+C in three stages:
 - `ando-project-*`, `ando-release-*`, `ando-child-*` and `ando-steptree-*` entries whose last write (of the top-level entry) is at least `--older-than` ago. The automatic sweep uses one day.
 - `--ref` worktrees (`ando-ref-*`) whose lock file no running ando holds. Age does not apply to them: a held worktree is kept and listed as held, and a folder without lock file is listed and never removed. After removing, ANDO runs `git worktree prune` in the git repository of the current directory, if there is one; other repositories drop their records at their next `--ref` run.
 
-The scratch folder is shared by all projects of the user, so `--all` never includes it. Only worktrees have a lock that shows a running ando, so removal refuses an age under one hour; `--dry-run` lists any age, for example `ando clean --scratch --older-than 0 --dry-run` right after a killed run. A system temp folder such as `/tmp` is never listed or swept. The exit code is 1 when removal was refused or an entry could not be removed.
+Details:
+
+- The scratch folder is shared by all projects of the user, so `--all` never includes it.
+- Only worktrees have a lock that shows a running ando, so removal refuses an age under one hour. `--dry-run` lists any age, for example `ando clean --scratch --older-than 0 --dry-run` right after a killed run.
+- A system temp folder such as `/tmp` is never listed or swept.
+- The exit code is 1 when removal was refused or an entry could not be removed.
 
 ### When to clean
 
