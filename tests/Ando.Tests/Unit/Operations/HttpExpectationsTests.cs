@@ -19,20 +19,33 @@ public sealed class HttpExpectationsTests : IDisposable
 {
     private readonly StepRegistry _registry = new();
     private readonly TestLogger _logger = new();
-    private readonly HttpListener _listener = new();
-    private readonly string _baseUrl;
+    private HttpListener _listener = new();
+    private readonly string _baseUrl = "";
     private string _contentType = "text/html; charset=utf-8";
     private string _body = "<html><title>Hello</title></html>";
 
     public HttpExpectationsTests()
     {
-        var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        probe.Stop();
-        _baseUrl = $"http://127.0.0.1:{port}/";
-        _listener.Prefixes.Add(_baseUrl);
-        _listener.Start();
+        // A parallel test can take the probed port before the listener binds it: try a new one.
+        for (var attempt = 1; ; attempt++)
+        {
+            var probe = new TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+            _baseUrl = $"http://127.0.0.1:{port}/";
+            _listener.Prefixes.Add(_baseUrl);
+            try
+            {
+                _listener.Start();
+                break;
+            }
+            catch (HttpListenerException) when (attempt < 5)
+            {
+                _listener.Close();
+                _listener = new HttpListener();
+            }
+        }
         _ = Task.Run(async () =>
         {
             while (_listener.IsListening)
