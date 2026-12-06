@@ -10,6 +10,7 @@ description: Release history and changelog for ANDO.
 - `Ando.Build` child builds now inherit `--cold` from the parent run, so a cold run (for example a release) no longer leaves the child's warm container running
 - A `--cold` run that fails while creating its container now removes it too
 - Docs: a `--cold` run killed other than with Ctrl+C (`kill`, `kill -9`, a closed terminal) leaves its container. While the build script is unchanged, the next run reuses or replaces it and `ando clean --container` removes it; after a script change only `docker rm -f` does. `ando clean --scratch` never touches containers
+- Add a guarded production deploy example and make the CLI reference easier to scan
 
 ## 0.9.171
 
