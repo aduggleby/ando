@@ -489,6 +489,11 @@ builder.Services.AddScoped<ApplySystemUpdateJob>();
 builder.Services.AddSingleton<ISystemUpdateService, SystemUpdateService>();
 builder.Services.AddHostedService<SystemUpdateCheckBackgroundService>();
 
+// Removes exited ando-workspace-*/ando-e2e-* containers that killed builds left behind
+builder.Services.AddSingleton<IDockerCommandRunner, DockerCommandRunner>();
+builder.Services.AddSingleton<StaleContainerSweeper>();
+builder.Services.AddHostedService<StaleContainerSweepService>();
+
 // Configuration Validation
 builder.Services.AddConfigurationValidation();
 

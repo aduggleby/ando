@@ -235,6 +235,12 @@ cd tests && docker compose -f docker-compose.test.postgres.yml down -v
   - `ando-e2e-postgres`: PostgreSQL (no public ports) — `tests/docker-compose.test.postgres.yml`
   - `ando-e2e-server`: Web server (port 17110 exposed), same name in both variants
 
+- **Stale build containers**: a build killed mid-run (for example by the host's nightly reboot) leaves its warm
+  container `ando-workspace-<hash>` and the compose e2e helpers `ando-e2e-*` behind as exited containers, holding
+  gigabytes. `Ando.Server` sweeps them once at start (`StaleContainerSweeper`): only exited containers stopped for
+  more than 10 minutes that carry the label `ando.managed=true` (set by the CLI on new warm containers) or are named
+  exactly `ando-workspace-<8 hex>` / `ando-e2e-{server,postgres,sqlserver}`. Keep that scope strict.
+
 ### Port Allocation
 This project uses port range **17100-17199**. Other projects use different ranges to avoid conflicts.
 

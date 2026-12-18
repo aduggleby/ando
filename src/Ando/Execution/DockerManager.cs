@@ -411,6 +411,7 @@ public class DockerManager
             "run",
             "-d",                              // Detached mode
             "--name", config.Name,             // Named for easy lookup
+            "--label", "ando.managed=true",    // Lets Ando.Server sweep it if a killed build leaves it stopped
             "-w", "/workspace",                // Set working directory
             "--entrypoint", "tail",            // Override entrypoint to keep alive
             // Configure environment variables for package manager caches inside container.
