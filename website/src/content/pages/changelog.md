@@ -3,6 +3,12 @@ title: Changelog
 description: Release history and changelog for ANDO.
 ---
 
+## 0.9.173
+
+**2026-12-19**
+
+- Fix the server leaving stopped build containers behind after a build is interrupted (for example by a host reboot); it now removes them when it starts, freeing disk space
+
 ## 0.9.172
 
 **2026-12-06**
