@@ -908,6 +908,15 @@ FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
 - Host Docker socket mounted: `/var/run/docker.sock`
 - ANDO_HOST_ROOT env var for nested volume mounts
 
+#### Stale Container Sweep (BuildExecution/StaleContainerSweeper.cs)
+
+A build killed mid-run (for example by a host reboot) leaves its warm container and compose e2e helpers behind as
+exited containers. `StaleContainerSweepService` (hosted service) runs `StaleContainerSweeper` once at startup and
+removes exited containers stopped for more than 10 minutes that carry the label `ando.managed=true` (set by the CLI's
+`DockerManager` on new warm containers) or are named exactly `ando-workspace-<8 hex>` or
+`ando-e2e-{server,postgres,sqlserver}`. Docker calls go through `IDockerCommandRunner`. Keep the scope strict: the
+server shares the Docker host with other containers.
+
 ---
 
 ### 10. Authentication & Authorization

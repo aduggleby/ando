@@ -345,6 +345,10 @@ Project settings can lower or raise an individual project's timeout within the s
 
 When a build requires DIND mode (e.g., `Docker.Build`), the server automatically installs the Docker CLI inside the build container if it is not already present. This supports Alpine and Debian/Ubuntu-based images. You do not need to call `Docker.Install()` in your build script when running on the CI server — though it is harmless to include.
 
+### Stopped Build Containers
+
+A build killed mid-run (for example by a host reboot) can leave its stopped build containers behind, and they can hold gigabytes of disk. Each time the server starts, it removes exited containers that have been stopped for more than 10 minutes and that ANDO created: containers with the label `ando.managed=true` (set on new warm containers) or named exactly `ando-workspace-<8 hex characters>` or `ando-e2e-server`, `ando-e2e-postgres`, `ando-e2e-sqlserver`. Running containers and any other containers are never touched.
+
 ### Git Identity in Build Containers
 
 The CI server automatically configures a git committer identity (`user.name` and `user.email`) inside build containers so that operations like `Git.Tag()` (annotated tags) work without manual setup.
