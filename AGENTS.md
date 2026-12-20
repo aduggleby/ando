@@ -79,6 +79,11 @@ dotnet ef migrations has-pending-model-changes -p src/Ando.Server/Ando.Server.cs
 - Publish with `./ando-dev run -p publish --dind --read-env` (ANDO from source), not the installed `ando`:
   `build.csando` uses the newest operations (for example `Git.Install` since 0.9.163), and an older
   globally installed CLI fails to compile it before anything runs.
+- nuget.org API keys expire after 30 days (no longer selectable up to 365). Keep `NUGET_API_KEY` and its
+  expiry `NUGET_API_KEY_EXPIRES=yyyy-MM-dd` in `.env.ando`; rotate with "Regenerate" on nuget.org and update both.
+  `scripts/ando-pre-release.csando` aborts `ando release` before the bump when the key expires within a day, and the
+  publish profile fails before the tests when the key is expired. An expired key at `Nuget.Push` would leave the
+  bump pushed but no image, tag or GitHub release; recover by re-running only `./ando-dev run -p publish --dind --read-env`.
 
 ## Commit & Pull Request Guidelines
 

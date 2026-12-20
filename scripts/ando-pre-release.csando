@@ -1,0 +1,44 @@
+// =============================================================================
+// ando-pre-release.csando
+//
+// Pre-hook that runs before 'ando release', before the version bump is
+// committed and pushed. nuget.org API keys now expire after 30 days, and an
+// expired key used to fail the release at the NuGet push step, after the bump
+// was already on origin and before the image, tag and GitHub release.
+// Reads NUGET_API_KEY_EXPIRES (yyyy-MM-dd) from the environment or .env.ando
+// and aborts when the key is missing an expiry date or expires within a day.
+// =============================================================================
+
+var expires = Env("NUGET_API_KEY_EXPIRES", required: false);
+var envFile = Root / ".env.ando";
+if (string.IsNullOrEmpty(expires) && System.IO.File.Exists(envFile))
+{
+    expires = System.IO.File.ReadLines(envFile)
+        .Select(l => l.Trim())
+        .Where(l => l.StartsWith("NUGET_API_KEY_EXPIRES="))
+        .Select(l => l.Substring("NUGET_API_KEY_EXPIRES=".Length).Trim())
+        .LastOrDefault();
+}
+
+if (!DateOnly.TryParseExact(expires, "yyyy-MM-dd", out var expiry))
+{
+    throw new Exception(
+        "NUGET_API_KEY_EXPIRES (yyyy-MM-dd) is not set in .env.ando. Add the expiry date nuget.org shows for NUGET_API_KEY.");
+}
+
+var daysLeft = expiry.DayNumber - DateOnly.FromDateTime(DateTime.Now).DayNumber;
+if (daysLeft <= 1)
+{
+    throw new Exception(
+        $"The NuGet API key expires {expiry:yyyy-MM-dd} ({daysLeft} day(s) left). Regenerate it on nuget.org, " +
+        "then update NUGET_API_KEY and NUGET_API_KEY_EXPIRES in .env.ando.");
+}
+
+if (daysLeft <= 5)
+{
+    Log.Warning($"The NuGet API key expires {expiry:yyyy-MM-dd} ({daysLeft} days left). Regenerate it soon.");
+}
+else
+{
+    Log.Info($"NuGet API key valid until {expiry:yyyy-MM-dd} ({daysLeft} days left).");
+}

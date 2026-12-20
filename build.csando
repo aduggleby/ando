@@ -35,7 +35,7 @@
 //      fails instead of skipping (a release must not ship untested).
 //
 // Prerequisites:
-// - NUGET_API_KEY env var set (or enter when prompted) for publish profile
+// - NUGET_API_KEY and NUGET_API_KEY_EXPIRES (yyyy-MM-dd) in .env.ando for the publish profile
 // - Run `ando bump` before publish to set the desired version
 // - Run `ando docs` before publish/docs profile to generate API documentation
 // - For E2E tests: Run with `ando --dind` to enable Docker-in-Docker
@@ -57,6 +57,21 @@ if (docs && !publish)
     Log.Info("Deploying documentation website to Cloudflare...");
     Ando.Build(Directory("./website"), o => o.WithProfile("publish"));
     return;
+}
+
+// nuget.org keys expire after 30 days: fail before the long test run instead of at the
+// NuGet push. scripts/ando-pre-release.csando runs the same check before `ando release` bumps.
+if (publish)
+{
+    var keyExpires = Env("NUGET_API_KEY_EXPIRES", required: false);
+    if (!DateOnly.TryParseExact(keyExpires, "yyyy-MM-dd", out var keyExpiry))
+    {
+        throw new Exception("NUGET_API_KEY_EXPIRES (yyyy-MM-dd) is not set. Add it to .env.ando and run with --read-env.");
+    }
+    if (keyExpiry <= DateOnly.FromDateTime(DateTime.Now))
+    {
+        throw new Exception($"The NuGet API key expired {keyExpiry:yyyy-MM-dd}. Regenerate it on nuget.org and update .env.ando.");
+    }
 }
 
 // Detect if running on Ando.Server (vs local ando CLI)
