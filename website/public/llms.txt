@@ -1217,6 +1217,7 @@ Activate with CLI: `ando -p release` or `ando -p publish,release`
 - WithContext(string) - Build context directory
 - WithBuildArg(key, value) - Pass build argument to Dockerfile
 - WithPush() - **Recommended**: Push images to registry atomically during build. Ensures all tags point to same manifest.
+- WithoutPull() - Reuse cached base images (every build passes --pull by default)
 - WithNoCache() - Disable build cache
 - WithoutLoad() - Disable loading image into local docker (useful when only pushing)
 

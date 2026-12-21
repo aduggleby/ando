@@ -255,6 +255,7 @@ public class DockerOperations(
 
             var argsBuilder = new ArgumentBuilder()
                 .Add("buildx", "build")
+                .AddFlag(options.Pull, "--pull")
                 .Add("-f", dockerfilePath);
 
             // Add platforms (multiple or single).
@@ -371,6 +372,9 @@ public class DockerBuildOptions
     /// <summary>Load image into local docker after building (default: true for single-platform builds without push).</summary>
     public bool Load { get; private set; } = true;
 
+    /// <summary>Always pull fresh base images (--pull). Default: true, so a stale cached floating tag never ships.</summary>
+    public bool Pull { get; private set; } = true;
+
     /// <summary>Do not use cache when building.</summary>
     public bool NoCache { get; private set; }
 
@@ -418,6 +422,13 @@ public class DockerBuildOptions
     {
         Push = true;
         Load = false; // Can't use --load with --push
+        return this;
+    }
+
+    /// <summary>Reuses locally cached base images instead of pulling fresh ones (pulling is the default).</summary>
+    public DockerBuildOptions WithoutPull()
+    {
+        Pull = false;
         return this;
     }
 

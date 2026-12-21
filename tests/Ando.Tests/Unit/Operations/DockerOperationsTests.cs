@@ -206,6 +206,32 @@ public class DockerOperationsTests
     }
 
     [Fact]
+    public async Task Build_PullsFreshBaseImagesByDefault()
+    {
+        var docker = CreateDocker();
+
+        docker.Build("./Dockerfile", o => o.WithTag("myapp:latest"));
+
+        await _registry.Steps[0].Execute();
+
+        var cmd = _executor.ExecutedCommands.First(c => c.Command == "docker");
+        Assert.True(cmd.HasArg("--pull"));
+    }
+
+    [Fact]
+    public async Task Build_WithoutPull_OmitsPullFlag()
+    {
+        var docker = CreateDocker();
+
+        docker.Build("./Dockerfile", o => o.WithTag("myapp:latest").WithoutPull());
+
+        await _registry.Steps[0].Execute();
+
+        var cmd = _executor.ExecutedCommands.First(c => c.Command == "docker");
+        Assert.False(cmd.HasArg("--pull"));
+    }
+
+    [Fact]
     public async Task Build_WithNoCache_IncludesNoCacheFlag()
     {
         var docker = CreateDocker();

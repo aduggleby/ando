@@ -307,6 +307,7 @@ build_local_image() {
     cd "$PROJECT_ROOT"
 
     docker build \
+        --pull \
         --no-cache \
         -t "$DOCKER_IMAGE_NAME:$DOCKER_IMAGE_TAG" \
         -f src/Ando.Server/Dockerfile \

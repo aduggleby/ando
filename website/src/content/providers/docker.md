@@ -146,6 +146,7 @@ Docker.Build("Dockerfile", o => o.WithTag("myapp:dev"));
 | `WithContext(string)`            | Build context directory. This is the root directory for COPY instructions in the Dockerfile. Defaults to the Dockerfile's parent directory.                    |
 | `WithBuildArg(key, value)`       | Pass a build-time variable to the Dockerfile. Access in Dockerfile with `ARG key` and `${key}`. Common uses: version numbers, build timestamps, feature flags. |
 | `WithPush()`                     | **Recommended**: Push images to registry atomically during build. Ensures all tags point to the same manifest. Required for multi-platform builds.             |
+| `WithoutPull()`                  | Reuse locally cached base images. By default every build passes `--pull`, so floating base tags (e.g. `aspnet:10.0`) are never stale. Leave it on for images you ship. |
 | `WithNoCache()`                  | Disable build cache entirely. Forces all layers to rebuild. Use when debugging caching issues or ensuring a clean build.                                       |
 | `WithoutLoad()`                  | Disable loading image into local docker. Useful when only pushing to a registry.                                                                               |
 

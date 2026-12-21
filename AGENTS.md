@@ -285,7 +285,7 @@ Use host-specific SSH details from your own environment. Do not hard-code IPs, S
 
 ### Deployment Steps
 
-```bash
+# On your local machine: build and push the image to the registry (ghcr.io). Docker.Build always passes --pull (fresh base images; WithoutPull() opts out).
 # On your local machine: build and push the image to the registry (ghcr.io).
 # Then, on the server: pull and restart the ando-server service.
 
