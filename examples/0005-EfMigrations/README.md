@@ -4,7 +4,7 @@ This example demonstrates Entity Framework Core operations using ANDO.
 
 ## Prerequisites
 
-- .NET 9.0 SDK
+- .NET 10.0 SDK
 - EF Core tools: `dotnet tool install --global dotnet-ef`
 
 ## Features Demonstrated
@@ -41,7 +41,7 @@ Ef.RemoveMigration(DbContext, force: true);
 ANDO can ensure the EF tools are installed:
 
 ```csharp
-var efTool = Dotnet.Tool("dotnet-ef", "9.0.0");
+var efTool = Dotnet.Tool("dotnet-ef", "10.0.16");
 // Tool is installed on first EF operation
 ```
 

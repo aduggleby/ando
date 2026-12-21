@@ -52,7 +52,7 @@ The build script should be placed in the project root as `build.csando`.
 ```text
 User: [pastes the prompt above]
 
-User: This is a .NET 9 web API with a React frontend. I want to:
+User: This is a .NET 10 web API with a React frontend. I want to:
 - Build and test the API
 - Build the frontend with npm
 - Deploy the API to Azure App Service

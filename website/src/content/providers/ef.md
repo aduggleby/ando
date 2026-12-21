@@ -10,7 +10,7 @@ EF Core operations require the `dotnet-ef` tool. ANDO can install it automatical
 
 ```csharp
 // Define the EF tool (installs if needed)
-var EfTool = Dotnet.Tool("dotnet-ef", "9.0.0");
+var EfTool = Dotnet.Tool("dotnet-ef", "10.0.16");
 ```
 
 ## Example

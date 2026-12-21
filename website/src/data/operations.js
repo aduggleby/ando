@@ -383,7 +383,7 @@ export const operations = [
     name: "Dotnet.Tool",
     summary: "Creates a reference to a .NET CLI tool.",
     desc: "Create a reference to a .NET CLI tool for installation.",
-    examples: ['var efTool = Dotnet.Tool("dotnet-ef");', 'var efTool = Dotnet.Tool("dotnet-ef", "9.0.0");'],
+    examples: ['var efTool = Dotnet.Tool("dotnet-ef");', 'var efTool = Dotnet.Tool("dotnet-ef", "10.0.16");'],
     sourceFile: "Operations/DotnetOperations.cs",
   },
   {
