@@ -10,7 +10,8 @@
 // The ensurer follows the same pattern as DotnetTool.EnsureInstalledAsync():
 // - Tracks installation state to avoid redundant installs
 // - Supports manual install flag to disable auto-install when user calls SdkInstall()
-// - Checks for existing installation (warm container optimization)
+// - Keeps any SDK already present (from the image or a warm container); only installs
+//   the latest SDK when there is no dotnet at all
 //
 // Design Decisions:
 // - Lazy installation at execution time, not registration time
@@ -26,10 +27,20 @@ namespace Ando.Utilities;
 
 /// <summary>
 /// Ensures .NET SDK is installed before command execution.
-/// Automatically installs the latest SDK version if not present.
+/// Automatically installs the latest SDK version when no dotnet is present.
 /// </summary>
 public class DotnetSdkEnsurer
 {
+    /// <summary>
+    /// Shell command that installs the SDK's apt prerequisites: curl, ca-certificates and the
+    /// distribution's ICU library. ICU's package name carries its version (libicu70 on Ubuntu
+    /// 22.04, libicu74 on 24.04, libicu72 on Debian 12), so the newest <c>libicuNN</c> package the
+    /// distribution offers is chosen instead of a fixed name. Shared with <c>Dotnet.SdkInstall</c>.
+    /// </summary>
+    public const string AptPrerequisitesCommand =
+        "apt-get update && apt-get install -y curl ca-certificates " +
+        "$(apt-cache search --names-only '^libicu[0-9]+$' | cut -d' ' -f1 | sort -V | tail -1)";
+
     private readonly VersionResolver _versionResolver;
     private readonly Func<ICommandExecutor> _executorFactory;
     private readonly IMessageLogger _logger;
@@ -59,19 +70,22 @@ public class DotnetSdkEnsurer
             return;
         }
 
-        var version = await _versionResolver.GetLatestDotnetSdkVersionAsync();
-
-        // Check if the correct version is already installed (warm container optimization).
+        // Any SDK already present wins: the image (e.g. mcr.microsoft.com/dotnet/sdk:10.0) or an
+        // earlier install in a warm container chose it. Installing the newest channel over it
+        // would move projects onto a major they do not target (an sdk:10.0 image got SDK 11, and
+        // net10.0 test hosts then failed to launch). Dotnet.SdkInstall(version) picks a version.
         var checkResult = await _executorFactory().ExecuteAsync("bash",
-            ["-c", $"command -v dotnet >/dev/null && dotnet --version | grep -q '^{version}\\.'"],
+            ["-c", "command -v dotnet >/dev/null && dotnet --version"],
             new CommandOptions());
 
         if (checkResult.Success)
         {
-            _logger.Debug($".NET SDK {version} already installed");
+            _logger.Debug($".NET SDK {checkResult.Output?.Trim()} already installed");
             _installed = true;
             return;
         }
+
+        var version = await _versionResolver.GetLatestDotnetSdkVersionAsync();
 
         // Install the SDK.
         _logger.Info($"Installing .NET SDK {version}...");
@@ -79,7 +93,7 @@ public class DotnetSdkEnsurer
         // Use the same installation script as Dotnet.SdkInstall().
         // Installs dependencies, downloads install script, and creates symlink.
         var installScript =
-            $"apt-get update && apt-get install -y curl ca-certificates libicu70 && " +
+            AptPrerequisitesCommand + " && " +
             $"curl -fsSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel {version} && " +
             "ln -sf $HOME/.dotnet/dotnet /usr/local/bin/dotnet";
 

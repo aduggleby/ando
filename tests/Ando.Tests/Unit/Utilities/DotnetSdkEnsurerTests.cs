@@ -163,6 +163,35 @@ public class DotnetSdkEnsurerTests
         installCmd.Args.ShouldContain(a => a.Contains("--channel 9.0"));
     }
 
+    [Fact]
+    public async Task EnsureInstalledAsync_KeepsImageSdk_EvenWhenANewerChannelExists()
+    {
+        // An sdk:10.0 image must not be moved to SDK 11 just because 11.0 is the newest channel.
+        _executor.SimulatedOutput = "10.0.302";
+        var ensurer = new DotnetSdkEnsurer(CreateVersionResolver("11.0"), () => _executor, _logger);
+
+        await ensurer.EnsureInstalledAsync();
+
+        _executor.ExecutedCommands.Count.ShouldBe(1);
+        _executor.ExecutedCommands.ShouldNotContain(c => c.Args.Any(a => a.Contains("dotnet-install.sh")));
+        _logger.DebugMessages.ShouldContain(m => m.Contains("10.0.302 already installed"));
+    }
+
+    [Fact]
+    public async Task EnsureInstalledAsync_InstallsDistributionsIcuPackage_NotAFixedVersion()
+    {
+        _executor.ConditionalFailures["bash"] = args =>
+            args.Any(a => a.Contains("command -v dotnet"));
+        var ensurer = new DotnetSdkEnsurer(CreateVersionResolver("10.0"), () => _executor, _logger);
+
+        await ensurer.EnsureInstalledAsync();
+
+        var install = _executor.ExecutedCommands[1].Args.Last();
+        install.ShouldStartWith(DotnetSdkEnsurer.AptPrerequisitesCommand + " && ");
+        install.ShouldNotContain("libicu70");
+        DotnetSdkEnsurer.AptPrerequisitesCommand.ShouldContain("'^libicu[0-9]+$'");
+    }
+
     /// <summary>
     /// Mock HTTP handler for testing.
     /// </summary>
