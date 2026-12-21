@@ -91,6 +91,22 @@ public class ReleaseCommandHookTests : IDisposable
     }
 
     [Fact]
+    public async Task ExecuteAsync_RunsVerificationAndPublishBuildsWithoutTimeout()
+    {
+        // A full test matrix outlasts any fixed limit; a 10-minute one killed a real release.
+        SetupReleaseProject();
+        SetupGitState();
+        _runner.SetResult("ando", "run --dind --read-env", new(0, "", ""));
+        _runner.SetResult("ando", "run -p publish --dind --read-env", new(0, "", ""));
+
+        await new ReleaseCommand(_runner, _logger).ExecuteAsync(all: true, commandName: "release");
+
+        var builds = _runner.ExecutedProcesses.Where(p => p.FileName == "ando" && p.Arguments.StartsWith("run ")).ToList();
+        builds.Select(p => p.Arguments).ShouldBe(["run --dind --read-env", "run -p publish --dind --read-env"]);
+        builds.ShouldAllBe(p => p.TimeoutMs == Timeout.Infinite);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_WhenReleaseSucceeds_RunsPostHook()
     {
         SetupReleaseProject();

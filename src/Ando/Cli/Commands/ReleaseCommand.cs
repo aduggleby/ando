@@ -527,12 +527,17 @@ public class ReleaseCommand
         }
     }
 
+    // The verification and publish builds run a project's full test matrix (here: integration tests
+    // on two databases plus two E2E runs), which takes longer than any fixed limit we could pick;
+    // a timeout killed them mid-run (0.9.174 release). The child build's own step timeouts still apply.
+    internal const int ReleaseBuildTimeoutMs = Timeout.Infinite;
+
     private async Task<int> ExecutePublishAsync()
     {
         AnsiConsole.MarkupLine("Running: ando run -p publish --dind --read-env");
         AnsiConsole.WriteLine();
 
-        var result = await _runner.RunAsync("ando", "run -p publish --dind --read-env", timeoutMs: 600000, streamOutput: true);
+        var result = await _runner.RunAsync("ando", "run -p publish --dind --read-env", timeoutMs: ReleaseBuildTimeoutMs, streamOutput: true);
         return result.ExitCode;
     }
 
@@ -543,7 +548,7 @@ public class ReleaseCommand
         AnsiConsole.MarkupLine("Running: ando run --dind --read-env");
         AnsiConsole.WriteLine();
 
-        var result = await _runner.RunAsync("ando", "run --dind --read-env", timeoutMs: 600000, streamOutput: true);
+        var result = await _runner.RunAsync("ando", "run --dind --read-env", timeoutMs: ReleaseBuildTimeoutMs, streamOutput: true);
 
         if (result.ExitCode == 0)
         {

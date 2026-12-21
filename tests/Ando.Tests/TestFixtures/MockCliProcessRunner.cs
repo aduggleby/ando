@@ -86,7 +86,7 @@ public class MockCliProcessRunner : CliProcessRunner
         string? workingDirectory = null,
         bool streamOutput = false)
     {
-        var executed = new ExecutedProcess(fileName, arguments, stdin, workingDirectory);
+        var executed = new ExecutedProcess(fileName, arguments, stdin, workingDirectory) { TimeoutMs = timeoutMs };
         ExecutedProcesses.Add(executed);
 
         // Allow async pattern without actual delay.
@@ -176,5 +176,8 @@ public record ExecutedProcess(
     string? Stdin,
     string? WorkingDirectory)
 {
+    /// <summary>Timeout the caller passed, in milliseconds (-1 = none).</summary>
+    public int TimeoutMs { get; init; }
+
     public string CommandLine => $"{FileName} {Arguments}";
 }
