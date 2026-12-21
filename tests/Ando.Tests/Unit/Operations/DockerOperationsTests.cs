@@ -7,6 +7,7 @@
 // Uses MockExecutor to verify command execution without actual Docker calls.
 // =============================================================================
 
+using Ando.Execution;
 using Ando.Operations;
 using Ando.Steps;
 using Ando.Tests.TestFixtures;
@@ -253,6 +254,111 @@ public class DockerOperationsTests
         var buildCmd = _executor.ExecutedCommands.First(c =>
             c.Command == "docker" && c.HasArg("build"));
         Assert.True(buildCmd.HasArg("linux/amd64,linux/arm64"));
+    }
+
+    // Builder tests: the multi-platform builder runs the pinned BuildKit image.
+
+    private static bool IsDocker(ExecutedCommand c, params string[] args) =>
+        c.Command == "docker" && c.Args.Take(args.Length).SequenceEqual(args);
+
+    private async Task RunMultiPlatformBuildAsync()
+    {
+        var docker = CreateDocker();
+        docker.Build("./Dockerfile", o => o
+            .WithTag("myapp:latest")
+            .WithPlatforms("linux/amd64", "linux/arm64"));
+        await _registry.Steps[0].Execute();
+    }
+
+    [Fact]
+    public async Task Build_MultiPlatform_CreatesBuilderOnPinnedBuildkitImage()
+    {
+        _executor.QueuedResults.Enqueue(CommandResult.Ok(DockerOperations.BuildkitImage + "\n"));
+
+        await RunMultiPlatformBuildAsync();
+
+        var create = _executor.ExecutedCommands.Single(c => IsDocker(c, "buildx", "create"));
+        Assert.Equal(
+            ["buildx", "create", "--name", "ando-builder", "--driver", "docker-container",
+             "--driver-opt", $"image={DockerOperations.BuildkitImage}", "--use", "--bootstrap"],
+            create.Args);
+        Assert.Contains("@sha256:", DockerOperations.BuildkitImage);
+        Assert.DoesNotContain(_executor.ExecutedCommands, c => IsDocker(c, "buildx", "rm"));
+        Assert.DoesNotContain(_executor.ExecutedCommands, c => IsDocker(c, "rm"));
+    }
+
+    [Fact]
+    public async Task Build_MultiPlatform_ReplacesBuilderOnOtherImage_KeepingState()
+    {
+        _executor.QueuedResults.Enqueue(CommandResult.Ok("moby/buildkit:buildx-stable-1\n"));
+
+        await RunMultiPlatformBuildAsync();
+
+        var commands = _executor.ExecutedCommands;
+        var rmBuilder = commands.FindIndex(c => IsDocker(c, "buildx", "rm", "--keep-state", "ando-builder"));
+        var rmContainer = commands.FindIndex(c => IsDocker(c, "rm", "-f", "buildx_buildkit_ando-builder0"));
+        var create = commands.FindIndex(c => IsDocker(c, "buildx", "create"));
+        Assert.True(rmBuilder >= 0 && rmContainer > rmBuilder && create > rmContainer);
+    }
+
+    [Fact]
+    public async Task Build_MultiPlatform_WithoutBuilderContainer_CreatesItWithoutRemovingContainer()
+    {
+        _executor.QueuedResults.Enqueue(CommandResult.Failed(1, "No such object"));
+
+        await RunMultiPlatformBuildAsync();
+
+        Assert.Contains(_executor.ExecutedCommands, c => IsDocker(c, "buildx", "rm", "--keep-state", "ando-builder"));
+        Assert.DoesNotContain(_executor.ExecutedCommands, c => IsDocker(c, "rm"));
+        Assert.Contains(_executor.ExecutedCommands, c => IsDocker(c, "buildx", "create"));
+    }
+
+    [Theory]
+    [InlineData(false, null, true)]
+    [InlineData(true, "", false)]
+    [InlineData(true, "moby/buildkit:buildx-stable-1", true)]
+    [InlineData(true, "moby/buildkit:v0.34.2@sha256:c5f8862f52499773af85bc07695b2379ef08e8002352b0df2c4864c91d78dabe", true)]
+    [InlineData(true, "moby/buildkit:v9.0.0@sha256:c5f8862f52499773af85bc07695b2379ef08e8002352b0df2c4864c91d78dabe", false)]
+    public void NeedsBuilderReplacement_ReplacesOnlyMissingUnpinnedOrOlderBuilders(
+        bool exists, string? image, bool expected)
+    {
+        Assert.Equal(expected, DockerOperations.NeedsBuilderReplacement(exists, image));
+    }
+
+    [Fact]
+    public void NeedsBuilderReplacement_LeavesPinnedImageAlone_WithOrWithoutRegistryPrefix()
+    {
+        Assert.False(DockerOperations.NeedsBuilderReplacement(true, DockerOperations.BuildkitImage));
+        Assert.False(DockerOperations.NeedsBuilderReplacement(true, "docker.io/" + DockerOperations.BuildkitImage));
+    }
+
+    [Fact]
+    public async Task Build_MultiPlatform_WhenCreateAndUseFail_FailsWithCreateError()
+    {
+        _executor.QueuedResults.Enqueue(CommandResult.Failed(1, "No such object"));
+        _executor.ConditionalFailures["docker"] = args =>
+            args.Length > 1 && args[0] == "buildx" && args[1] is "create" or "use";
+
+        var docker = CreateDocker();
+        docker.Build("./Dockerfile", o => o.WithTag("myapp:latest").WithPlatforms("linux/amd64", "linux/arm64"));
+        var result = await _registry.Steps[0].Execute();
+
+        Assert.False(result);
+        Assert.DoesNotContain(_executor.ExecutedCommands, c => IsDocker(c, "buildx", "build"));
+        Assert.Contains(_logger.ErrorMessages, m => m.Contains("Could not create buildx builder"));
+    }
+
+    [Fact]
+    public async Task Build_MultiPlatform_WhenCreateFailsButUseWorks_Builds()
+    {
+        _executor.QueuedResults.Enqueue(CommandResult.Ok(DockerOperations.BuildkitImage));
+        _executor.ConditionalFailures["docker"] = args =>
+            args.Length > 1 && args[0] == "buildx" && args[1] == "create";
+
+        await RunMultiPlatformBuildAsync();
+
+        Assert.Contains(_executor.ExecutedCommands, c => IsDocker(c, "buildx", "use", "ando-builder"));
+        Assert.Contains(_executor.ExecutedCommands, c => IsDocker(c, "buildx", "build"));
     }
 
     [Fact]

@@ -23,7 +23,10 @@
 // - Uses buildx for all builds (future-proof, supports multi-arch)
 // - Single Build operation with WithPlatform/WithPlatforms options
 // - Auto-login to ghcr.io when pushing (uses GITHUB_TOKEN or gh CLI)
-// - Creates "ando-builder" buildx builder for multi-platform builds
+// - Creates "ando-builder" buildx builder for multi-platform builds, pinned to
+//   BuildkitImage. buildx reuses an existing node container whatever image it
+//   runs, so a builder on an unpinned or older image is replaced (its cache
+//   volume is kept); a newer pinned one is left alone.
 // =============================================================================
 
 using System.Diagnostics;
@@ -111,6 +114,108 @@ public class DockerOperations(
     }
 
     /// <summary>
+    /// Name of the buildx builder ANDO creates for multi-platform builds.
+    /// </summary>
+    public const string BuilderName = "ando-builder";
+
+    /// <summary>
+    /// BuildKit image the ando-builder runs, pinned by tag and digest so the builder
+    /// never floats on moby/buildkit:buildx-stable-1. Bump both together (take the
+    /// digest from the release tag on Docker Hub); existing builders on an unpinned or
+    /// older image are replaced on their next multi-platform build.
+    /// </summary>
+    public const string BuildkitImage =
+        "moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c";
+
+    // buildx names the docker-container driver's single node "buildx_buildkit_<builder>0".
+    private const string BuilderContainer = "buildx_buildkit_" + BuilderName + "0";
+
+    // Creates the ando-builder on the pinned BuildKit image, or selects it when it exists;
+    // false (logged) when neither works.
+    // buildx reuses an existing node container even when its image differs from the
+    // requested one, and the builder's config lives in the client's docker config (often
+    // a fresh build container), so the image of the node container is checked directly.
+    // Only a builder on an unpinned or older BuildKit is replaced (with --keep-state, so
+    // the build cache survives); one on the same or a newer pinned version is left alone,
+    // so ANDO versions with different pins sharing a daemon never replace each other's
+    // builder. Replacing interrupts a build running on that builder at that moment, so it
+    // happens once per daemon and pin bump.
+    private async Task<bool> EnsureBuilderAsync()
+    {
+        var executor = ExecutorFactory();
+        var inspect = await executor.ExecuteAsync("docker",
+            ["inspect", "--format", "{{.Config.Image}}", BuilderContainer],
+            new CommandOptions { SuppressOutput = true, TimeoutMs = 30_000 });
+        var currentImage = inspect.Success ? inspect.Output?.Trim() : null;
+
+        if (NeedsBuilderReplacement(inspect.Success, currentImage))
+        {
+            if (inspect.Success)
+            {
+                Logger.Info($"Replacing buildx builder {BuilderName} ({currentImage}) with {BuildkitImage}");
+            }
+
+            // Drop any stale builder config (it would recreate the old image), then the
+            // node container itself in case no config exists in this client.
+            await executor.ExecuteAsync("docker", ["buildx", "rm", "--keep-state", BuilderName]);
+            if (inspect.Success)
+            {
+                await executor.ExecuteAsync("docker", ["rm", "-f", BuilderContainer]);
+            }
+        }
+
+        var create = await executor.ExecuteAsync("docker",
+            ["buildx", "create", "--name", BuilderName, "--driver", "docker-container",
+             "--driver-opt", $"image={BuildkitImage}", "--use", "--bootstrap"]);
+        if (create.Success)
+        {
+            return true;
+        }
+
+        // Builder already exists in this client's config, select it. When that fails too,
+        // report create's error (e.g. the BuildKit image could not be pulled) instead of
+        // letting buildx fall back to the default driver with a misleading message.
+        var use = await executor.ExecuteAsync("docker", ["buildx", "use", BuilderName]);
+        if (!use.Success)
+        {
+            Logger.Error($"Could not create buildx builder {BuilderName}: {create.Error ?? create.Output}");
+        }
+        return use.Success;
+    }
+
+    /// <summary>
+    /// Whether the ando-builder node container must be replaced to run <see cref="BuildkitImage"/>:
+    /// when it does not exist, or runs an unpinned (e.g. buildx-stable-1) or older pinned BuildKit.
+    /// An unreadable image (empty inspect output) is left alone.
+    /// </summary>
+    /// <param name="exists">Whether the node container exists.</param>
+    /// <param name="currentImage">The node container's image reference.</param>
+    /// <returns>True when the builder should be removed and created again.</returns>
+    internal static bool NeedsBuilderReplacement(bool exists, string? currentImage)
+    {
+        if (!exists)
+        {
+            return true;
+        }
+
+        if (string.IsNullOrEmpty(currentImage) || currentImage == BuildkitImage)
+        {
+            return false;
+        }
+
+        var current = PinnedBuildkitVersion(currentImage);
+        return current is null || current < PinnedBuildkitVersion(BuildkitImage)!;
+    }
+
+    // Version of a "moby/buildkit:vX.Y.Z@sha256:..." reference, null when it is not pinned that way.
+    private static Version? PinnedBuildkitVersion(string image)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(
+            image, @"^(?:docker\.io/)?moby/buildkit:v(\d+\.\d+\.\d+)@sha256:[0-9a-f]{64}$");
+        return match.Success ? Version.Parse(match.Groups[1].Value) : null;
+    }
+
+    /// <summary>
     /// Builds a Docker image from a Dockerfile using buildx.
     /// Supports single or multi-platform builds, with optional push to registry.
     /// </summary>
@@ -143,16 +248,9 @@ public class DockerOperations(
             }
 
             // Ensure buildx builder exists for multi-platform builds.
-            if (options.Platforms.Count > 0)
+            if (options.Platforms.Count > 0 && !await EnsureBuilderAsync())
             {
-                var createBuilder = await ExecutorFactory().ExecuteAsync("docker",
-                    ["buildx", "create", "--name", "ando-builder", "--use", "--bootstrap"]);
-                if (!createBuilder.Success)
-                {
-                    // Builder may already exist, try to use it.
-                    await ExecutorFactory().ExecuteAsync("docker",
-                        ["buildx", "use", "ando-builder"]);
-                }
+                return false;
             }
 
             var argsBuilder = new ArgumentBuilder()
