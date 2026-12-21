@@ -21,7 +21,7 @@ This example demonstrates a complete deployment workflow: building an applicatio
 ## What This Example Deploys
 
 1. **App Service Plan** (Linux, Basic tier)
-2. **Web App** (.NET 9.0, configured with connection string)
+2. **Web App** (.NET 10.0, configured with connection string)
 3. **SQL Server** (Azure SQL logical server)
 4. **SQL Database** (Basic tier, 2GB)
 

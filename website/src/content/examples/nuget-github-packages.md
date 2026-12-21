@@ -81,7 +81,7 @@ Set the version in your `.csproj`:
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Version>1.2.3</Version>
     <PackageId>MyCompany.MyLib</PackageId>
     <Authors>My Company</Authors>

@@ -1,7 +1,7 @@
 // 0001-Simple: Hello World Example
 // Demonstrates basic project build and publish
 
-Ando.UseImage("mcr.microsoft.com/dotnet/sdk:9.0");
+Ando.UseImage("mcr.microsoft.com/dotnet/sdk:10.0");
 
 var App = Dotnet.Project("./src/HelloWorld.csproj");
 

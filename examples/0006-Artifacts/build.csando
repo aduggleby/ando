@@ -7,7 +7,7 @@
 // - Ando.CopyArtifactsToHost() for copying build outputs
 // - Container-to-host file transfer after build completion
 
-Ando.UseImage("mcr.microsoft.com/dotnet/sdk:9.0");
+Ando.UseImage("mcr.microsoft.com/dotnet/sdk:10.0");
 
 var App = Dotnet.Project("./src/App/App.csproj");
 var output = Root / "dist";

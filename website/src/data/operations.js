@@ -107,7 +107,7 @@ export const operations = [
     desc: "Set the Docker image for the current build container. Must be called before build steps execute.",
     examples: [
       'Ando.UseImage("ubuntu:24.04");',
-      'Ando.UseImage("mcr.microsoft.com/dotnet/sdk:9.0");',
+      'Ando.UseImage("mcr.microsoft.com/dotnet/sdk:10.0");',
       'Ando.UseImage("node:22");',
     ],
     sourceFile: "Operations/AndoOperations.cs",
@@ -319,7 +319,7 @@ export const operations = [
     name: "Dotnet.SdkInstall",
     summary: "Installs the .NET SDK in the container.",
     desc: "Install .NET SDK globally in the container. Skips installation if already present (for warm containers). Calling this method disables automatic SDK installation for subsequent operations. *Note: Dotnet operations (Build, Test, Restore, Publish) automatically install the SDK if not present.*",
-    examples: ["Dotnet.SdkInstall(); // Installs .NET SDK 9.0", 'Dotnet.SdkInstall("8.0"); // Installs .NET SDK 8.0'],
+    examples: ["Dotnet.SdkInstall(); // Installs .NET SDK 10.0", 'Dotnet.SdkInstall("8.0"); // Installs .NET SDK 8.0'],
     sourceFile: "Operations/DotnetOperations.cs",
   },
   {

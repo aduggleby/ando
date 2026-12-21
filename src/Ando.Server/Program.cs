@@ -569,7 +569,7 @@ else
 // Handle forwarded headers from reverse proxy (Caddy).
 // Without this, the app sees all requests as plain HTTP from localhost,
 // which breaks cookie Secure flags and scheme detection.
-// We clear KnownProxies/KnownNetworks so Docker bridge IPs (172.x) are trusted,
+// We clear KnownProxies/KnownIPNetworks so Docker bridge IPs (172.x) are trusted,
 // not just 127.0.0.1 (the default). Without this, the forwarded headers are
 // silently ignored when Caddy runs on a Docker network.
 var forwardedHeadersOptions = new ForwardedHeadersOptions
@@ -577,7 +577,7 @@ var forwardedHeadersOptions = new ForwardedHeadersOptions
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
 };
 forwardedHeadersOptions.KnownProxies.Clear();
-forwardedHeadersOptions.KnownNetworks.Clear();
+forwardedHeadersOptions.KnownIPNetworks.Clear();
 app.UseForwardedHeaders(forwardedHeadersOptions);
 
 app.UseHttpsRedirection();

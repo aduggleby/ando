@@ -10,7 +10,7 @@ echo 'Log.Info("Hello, World!");' > build.csando
 ando run
 ```
 
-**Runtime Compatibility:** ANDO targets .NET 9. For the most predictable results, use a .NET 9 SDK image in your build container (e.g., `mcr.microsoft.com/dotnet/sdk:9.0`) unless you have a specific reason to deviate.
+**Runtime Compatibility:** ANDO targets .NET 10 (LTS) and runs on .NET 10 or newer. For the most predictable results, use a .NET 10 SDK image in your build container (e.g., `mcr.microsoft.com/dotnet/sdk:10.0`) unless you have a specific reason to deviate.
 
 ## LLM Guardrails (Read This Before Writing build.csando)
 
@@ -32,7 +32,7 @@ ANDO build scripts are compiled as C# scripts with a fixed, typed API surface. I
 
 var publish = DefineProfile("publish");
 
-Ando.UseImage("mcr.microsoft.com/dotnet/sdk:9.0");
+Ando.UseImage("mcr.microsoft.com/dotnet/sdk:10.0");
 
 var app = Dotnet.Project("./src/App/App.csproj");
 var tests = Dotnet.Project("./tests/App.Tests/App.Tests.csproj");
@@ -638,7 +638,7 @@ Ando.CopyZippedArtifactsToHost("dist", "./dist/binaries.zip");    // Zip format
 ### Set Docker Image
 ```csharp
 // Use a specific Docker image for the build
-Ando.UseImage("mcr.microsoft.com/dotnet/sdk:9.0");
+Ando.UseImage("mcr.microsoft.com/dotnet/sdk:10.0");
 ```
 
 ### GHCR Publish Template (Copy/Paste)
@@ -907,7 +907,7 @@ Six installers put a tool into the build container (skipped when already present
 - Bun.Install(version = "latest", sha256 = null) - see Bun
 - Node.Install(version = "22") - see Node
 - Docker.Install() - see Docker
-- Dotnet.SdkInstall(version = "9.0") - see Dotnet
+- Dotnet.SdkInstall(version = "10.0") - see Dotnet
 - Docfx.Install() - see Docfx
 - Playwright.Install(DirectoryRef directory) - see Playwright
 
@@ -915,7 +915,7 @@ Six installers put a tool into the build container (skipped when already present
 - Node.Install(version?) - Install Node.js globally (default: v22)
 
 ### Dotnet
-- Dotnet.SdkInstall(version?) - Install .NET SDK globally (default: 9.0). Use for base images without .NET.
+- Dotnet.SdkInstall(version?) - Install .NET SDK globally (default: 10.0). Use for base images without .NET.
 - Dotnet.ReadVersion(path = "Directory.Build.props") - EVALUATED WHEN THE SCRIPT LOADS, on the host; not a step. Returns the version string, relative to the source root (the --ref worktree when set). The file needs exactly one `<Version>` directly in a `<PropertyGroup>`; the literal property is read (no MSBuild evaluation, imports, conditions or `$(...)`); throws on a missing file or an empty/ambiguous version. Example: `var version = Dotnet.ReadVersion();`
 - Dotnet.Project(path) - Create a .NET project reference from a .csproj path. Returns ProjectRef with Path, Name, Directory, and Version properties.
 - Dotnet.Restore(project) - Restore NuGet packages: `dotnet restore <proj> [--no-cache] [-r <rid>]`

@@ -17,7 +17,7 @@ var WebApp = Dotnet.Project("./src/WebApp/WebApp.csproj");
 var DbContext = Ef.DbContextFrom(WebApp, "AppDbContext");
 
 // Ensure EF tools are available
-var efTool = Dotnet.Tool("dotnet-ef", "9.0.0");
+var efTool = Dotnet.Tool("dotnet-ef", "10.0.16");
 
 // Step 1: Build the application first
 Dotnet.Restore(WebApp);

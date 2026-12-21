@@ -180,8 +180,8 @@ public class DotnetOperations(
     /// Use this when building in a base image that doesn't have .NET pre-installed.
     /// Calling this method disables automatic SDK installation for subsequent operations.
     /// </summary>
-    /// <param name="version">SDK version (e.g., "9.0", "8.0"). Defaults to "9.0".</param>
-    public void SdkInstall(string version = "9.0")
+    /// <param name="version">SDK version (e.g., "10.0", "11.0"). Defaults to "10.0" (LTS).</param>
+    public void SdkInstall(string version = "10.0")
     {
         // Mark manual install to disable auto-install for subsequent operations.
         _sdkEnsurer?.MarkManualInstallCalled();

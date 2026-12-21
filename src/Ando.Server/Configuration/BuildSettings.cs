@@ -38,7 +38,7 @@ public class BuildSettings
     /// <summary>
     /// Default Docker image for builds if not specified per-project.
     /// </summary>
-    public string DefaultDockerImage { get; set; } = "mcr.microsoft.com/dotnet/sdk:9.0-alpine";
+    public string DefaultDockerImage { get; set; } = "mcr.microsoft.com/dotnet/sdk:10.0-alpine";
 
     /// <summary>
     /// Number of Hangfire worker threads for build execution.

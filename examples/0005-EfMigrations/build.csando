@@ -11,14 +11,14 @@
 // - Ef.Script() for generating SQL scripts
 // - Ef.RemoveMigration() for removing migrations
 
-Ando.UseImage("mcr.microsoft.com/dotnet/sdk:9.0");
+Ando.UseImage("mcr.microsoft.com/dotnet/sdk:10.0");
 
 // Reference the data project and DbContext
 var DataProject = Dotnet.Project("./src/DataProject/DataProject.csproj");
 var DbContext = Ef.DbContextFrom(DataProject, "AppDbContext");
 
 // Ensure EF tools are installed
-var efTool = Dotnet.Tool("dotnet-ef", "9.0.0");
+var efTool = Dotnet.Tool("dotnet-ef", "10.0.16");
 
 // Build the project first
 Dotnet.Restore(DataProject);

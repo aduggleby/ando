@@ -872,7 +872,7 @@ FROM node:20-alpine AS frontend
 
 **Stage 2: Backend (.NET)**
 ```dockerfile
-FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 # Restore + build Ando.csproj + Ando.Server.csproj
 # Copy frontend artifacts
 # Publish to /app
@@ -880,7 +880,7 @@ FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 
 **Stage 3: Runtime**
 ```dockerfile
-FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 # Install Docker CLI (build capability)
 # Install git (repository cloning)
 # Create data directories

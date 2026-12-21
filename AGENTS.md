@@ -68,6 +68,9 @@ dotnet ef migrations has-pending-model-changes -p src/Ando.Server/Ando.Server.cs
 - Name tests descriptively; keep E2E flows stable and deterministic (no time-dependent assertions).
 - After any substantial or cross-cutting change, always run the Playwright E2E suite before handing off:
   `cd tests/Ando.Server.E2E && npm test` (and `npm run test:postgres` for database-related changes)
+- E2E `route-contract` calls `/health/docker`, which runs `docker run --rm hello-world` within the test's 10 s timeout:
+  on a fresh runner (testhost) the first pull of `hello-world` can exceed it. Pre-pull it (`docker pull -q hello-world`)
+  before `npm test` there; a timeout on that one test is not a server regression.
 - Server tests: container-backed tests carry `[Trait("Category", "Integration")]`; unit tests (including
   `MigrationDriftTests`) do not. `--filter "Category!=Integration"` needs no Docker; `--filter "Category=Integration"`
   needs Docker. `ANDO_TEST_DB_PROVIDERS` (comma list, default `SqlServer,PostgreSql`) selects which container-backed
@@ -331,11 +334,16 @@ docker compose -f /opt/ando/docker-compose.yml ps
 
 ## .NET Version
 
-**IMPORTANT: This project uses .NET 9 exclusively. Do NOT upgrade to .NET 10 or any future version.**
+**IMPORTANT: This project uses .NET 10 (LTS, supported to November 2028).** The owner moved it from .NET 9
+on 2026-12-21 because .NET 9 left support on 2026-11-10. Stay on 10.x; moving to a newer major is the owner's decision.
 
-- All projects target `net9.0`
-- `global.json` pins the SDK to 9.x versions
-- If prompted to upgrade, decline and keep .NET 9
+- All projects target `net10.0`; `global.json` pins the SDK to 10.0.x (`latestFeature`), `mise.toml` to 10
+- Docker images use the `mcr.microsoft.com/dotnet/sdk:10.0` / `aspnet:10.0` tags (the server's default build image is
+  `sdk:10.0-alpine`). The CLI tool runs on .NET 10 or newer (`RollForward=Major`), so build containers on the server
+  need a .NET 10 SDK.
+- Microsoft.* and EF Core packages stay on 10.0.x, not 11.x. On net10.0 the SDK prunes packages the shared framework
+  provides (System.Text.Json etc.), so they no longer show up as vulnerable transitive packages; the server test
+  project has a `FrameworkReference` to `Microsoft.AspNetCore.App` for the same reason.
 
 ## Keeping Documentation in Sync
 

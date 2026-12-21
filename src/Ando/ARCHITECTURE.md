@@ -558,7 +558,7 @@ Dotnet.Build(project, o => o.WithConfiguration(Configuration.Release));
 Dotnet.Test(project, o => o.WithConfiguration(Configuration.Debug));
 Dotnet.Publish(project, o => o.WithConfiguration(Configuration.Release).WithRuntime("linux-x64"));
 Dotnet.Pack(project);
-Dotnet.SdkInstall("9.0");  // Auto-install specific version
+Dotnet.SdkInstall("10.0");  // Auto-install specific version
 ```
 
 **Options Pattern:**

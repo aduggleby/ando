@@ -2,10 +2,10 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <!-- Allow running on newer .NET versions (e.g., .NET 10 when built for .NET 9) -->
+    <!-- Allow running on newer .NET versions (e.g., .NET 11 when built for .NET 10) -->
     <RollForward>Major</RollForward>
     <AssemblyName>ando</AssemblyName>
     <Version>0.9.173</Version>

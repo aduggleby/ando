@@ -9,7 +9,7 @@
 // - Dotnet.Test()
 // - Dotnet.Publish() with all options (runtime, self-contained, single-file)
 
-Ando.UseImage("mcr.microsoft.com/dotnet/sdk:9.0");
+Ando.UseImage("mcr.microsoft.com/dotnet/sdk:10.0");
 
 // Define projects
 var App = Dotnet.Project("./src/WebApp/WebApp.csproj");

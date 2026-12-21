@@ -1,7 +1,7 @@
 // 0002-Library: Multi-Project Example
 // Demonstrates building a console app that depends on a library
 
-Ando.UseImage("mcr.microsoft.com/dotnet/sdk:9.0");
+Ando.UseImage("mcr.microsoft.com/dotnet/sdk:10.0");
 
 var Library = Dotnet.Project("./src/Greeter.Lib/Greeter.Lib.csproj");
 var Console = Dotnet.Project("./src/Greeter.Console/Greeter.Console.csproj");

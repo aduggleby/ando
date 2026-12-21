@@ -50,7 +50,7 @@ public class ExampleProjectTests : IDisposable
         var assemblyLocation = typeof(ExampleProjectTests).Assembly.Location;
         var testDir = Path.GetDirectoryName(assemblyLocation)!;
 
-        // Navigate from bin/Debug/net9.0 up to the repo root
+        // Navigate from bin/Debug/net10.0 up to the repo root
         var repoRoot = Path.GetFullPath(Path.Combine(testDir, "..", "..", "..", "..", ".."));
         var examplesRoot = Path.Combine(repoRoot, "examples");
 

@@ -87,7 +87,7 @@ public class AndoOperations
     /// Sets the Docker image for the current build container.
     /// Must be called before any build steps execute.
     /// </summary>
-    /// <param name="image">Docker image name (e.g., "ubuntu:24.04", "mcr.microsoft.com/dotnet/sdk:9.0").</param>
+    /// <param name="image">Docker image name (e.g., "ubuntu:24.04", "mcr.microsoft.com/dotnet/sdk:10.0").</param>
     public void UseImage(string image)
     {
         _buildOptions.UseImage(image);

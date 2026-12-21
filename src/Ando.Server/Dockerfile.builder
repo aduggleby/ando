@@ -10,7 +10,7 @@
 # -----------------------------------------------------------------------------
 # Stage 1: Build Ando CLI
 # -----------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Copy project files for better layer caching
@@ -29,7 +29,7 @@ RUN dotnet publish -c Release -o /ando --self-contained false
 # -----------------------------------------------------------------------------
 # Stage 2: Builder Runtime
 # -----------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/sdk:9.0-alpine
+FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine
 
 # Install git (needed for some build operations)
 RUN apk add --no-cache git

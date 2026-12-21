@@ -15,7 +15,7 @@ Build configuration, artifact copying, and nested builds. Use these to set the D
 ```csharp
 // ando-doc-snippet-test
 // Set the Docker image for the build container
-Ando.UseImage("mcr.microsoft.com/dotnet/sdk:9.0");
+Ando.UseImage("mcr.microsoft.com/dotnet/sdk:10.0");
 
 // Copy artifacts from container to host after build
 Ando.CopyArtifactsToHost("dist", "./dist");
