@@ -196,9 +196,17 @@ export class ProjectSettingsPage {
     return names.map((n) => n.trim()).filter(Boolean);
   }
 
+  // Waits until the server confirmed the delete and the app redirected to the project list.
+  // Returning right after the click let tests navigate away first, which aborted the DELETE
+  // or read the list before it committed (flaky on busy machines).
   async deleteProject() {
     await this.deleteProjectButton.click();
+    const deleted = this.page.waitForResponse(
+      (r) => r.request().method() === 'DELETE' && /\/api\/projects\/\d+$/.test(new URL(r.url()).pathname),
+    );
     await this.confirmDeleteProjectButton.click();
+    expect((await deleted).ok()).toBe(true);
+    await this.page.waitForURL(/\/projects\/?$/);
   }
 
   async expectSuccessMessage(message: string | RegExp) {
