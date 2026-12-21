@@ -39,5 +39,6 @@ Playwright.Test(e2e);
 ## Notes
 
 - Calling `Node.Install()` or `Dotnet.SdkInstall()` turns off the automatic installation for later operations, so the version you pick is the one they use.
+- The automatic .NET SDK installation only runs when the container has no `dotnet` at all. An SDK the image already ships (for example `mcr.microsoft.com/dotnet/sdk:10.0`) is kept, so call `Dotnet.SdkInstall(version)` when you need a different version.
 - Copying and packing files are not installers: see [Files.Copy](/providers/files#copy) and [Archive.Zip](/providers/archive#zip) / [Archive.TarGz](/providers/archive#targz).
 - `Docfx.IsInstalled()` and `Docker.IsAvailable()` are not installers: they are checks evaluated when the script loads, on the host. See the [DocFX](/providers/docfx) and [Docker](/providers/docker) pages.

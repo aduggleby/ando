@@ -318,7 +318,7 @@ export const operations = [
     group: "Dotnet",
     name: "Dotnet.SdkInstall",
     summary: "Installs the .NET SDK in the container.",
-    desc: "Install .NET SDK globally in the container. Skips installation if already present (for warm containers). Calling this method disables automatic SDK installation for subsequent operations. *Note: Dotnet operations (Build, Test, Restore, Publish) automatically install the SDK if not present.*",
+    desc: "Install .NET SDK globally in the container. Skips installation if an SDK of that major version is already present (for warm containers). Installs curl, ca-certificates and the distribution's ICU library (the newest <code>libicuNN</code> package, so Ubuntu 22.04/24.04 and Debian images work). Calling this method disables automatic SDK installation for subsequent operations. *Note: Dotnet operations (Build, Test, Restore, Publish) automatically install the latest SDK only when the container has no <code>dotnet</code> at all; an SDK the image already ships (e.g. <code>mcr.microsoft.com/dotnet/sdk:10.0</code>) is kept. Use <code>SdkInstall(version)</code> to pick a version explicitly.*",
     examples: ["Dotnet.SdkInstall(); // Installs .NET SDK 10.0", 'Dotnet.SdkInstall("8.0"); // Installs .NET SDK 8.0'],
     sourceFile: "Operations/DotnetOperations.cs",
   },

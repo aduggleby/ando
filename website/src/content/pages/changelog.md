@@ -3,6 +3,16 @@ title: Changelog
 description: Release history and changelog for ANDO.
 ---
 
+## 0.9.174
+
+**2026-12-21**
+
+- Update ANDO, the server and all examples to .NET 10 (LTS); ANDO now needs .NET 10 to run
+- Fix release verification and publish builds being stopped by a timeout
+- Fix .NET builds in images without ICU, and keep the .NET SDK an image already ships
+- Improve reliability by always pulling fresh base images and pinning the server's build engine version
+- Add a check that warns about an expiring NuGet key before releasing or publishing
+
 ## 0.9.173
 
 **2026-12-19**

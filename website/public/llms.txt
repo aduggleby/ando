@@ -80,6 +80,7 @@ Listed in the order of `ando help`. Commands marked (AI) need Claude and are not
 - `ando release` (AI) - Interactive release workflow (commit, docs, bump, push, publish). Steps are contextually enabled: commit skipped if no uncommitted changes, bump skipped if no changes since last tag, push skipped if no remote tracking.
 - `ando release --all` - Run all applicable release steps non-interactively
 - `ando release --dry-run` - Preview what release would do
+- `ando release` runs the verification build (`ando run --dind --read-env`) and the publish build (`ando run -p publish --dind --read-env`) with no overall time limit; step timeouts inside the build still apply
 - `ando ship` (AI) - Ship workflow (commit, bump, docs, push) without the publish step. Same as release but skips building/publishing artifacts.
 - `ando ship --all` - Run all applicable ship steps non-interactively
 - `ando ship --dry-run` - Preview what ship would do
@@ -915,7 +916,7 @@ Six installers put a tool into the build container (skipped when already present
 - Node.Install(version?) - Install Node.js globally (default: v22)
 
 ### Dotnet
-- Dotnet.SdkInstall(version?) - Install .NET SDK globally (default: 10.0). Use for base images without .NET. A repo whose global.json pins another major (e.g. 9.0.x) needs Dotnet.SdkInstall("9.0").
+- Dotnet.SdkInstall(version?) - Install .NET SDK globally (default: 10.0). Use for base images without .NET. A repo whose global.json pins another major (e.g. 9.0.x) needs Dotnet.SdkInstall("9.0"). Installs the distribution's ICU (newest libicuNN package; works on Ubuntu 22.04/24.04 and Debian). Without SdkInstall, Dotnet operations auto-install the latest SDK only when the container has no dotnet at all; an SDK the image already ships is kept.
 - Dotnet.ReadVersion(path = "Directory.Build.props") - EVALUATED WHEN THE SCRIPT LOADS, on the host; not a step. Returns the version string, relative to the source root (the --ref worktree when set). The file needs exactly one `<Version>` directly in a `<PropertyGroup>`; the literal property is read (no MSBuild evaluation, imports, conditions or `$(...)`); throws on a missing file or an empty/ambiguous version. Example: `var version = Dotnet.ReadVersion();`
 - Dotnet.Project(path) - Create a .NET project reference from a .csproj path. Returns ProjectRef with Path, Name, Directory, and Version properties.
 - Dotnet.Restore(project) - Restore NuGet packages: `dotnet restore <proj> [--no-cache] [-r <rid>]`

@@ -430,7 +430,7 @@ ando release --minor   # Specify bump type (default: patch)
 
 **Steps:**
 
-1. **Build Verification** - Runs `ando run --read-env` first
+1. **Build Verification** - Runs `ando run --dind --read-env` first
 2. **Commit** - Commit uncommitted changes (uses `ando commit`) - _skipped if no uncommitted changes_
 3. **Docs** - Update documentation (uses `ando docs`)
 4. **Bump** - Bump version across all projects (uses `ando bump`) - _skipped if no changes since last tag_
@@ -438,6 +438,8 @@ ando release --minor   # Specify bump type (default: patch)
 6. **Publish** - Run `ando run -p publish --dind --read-env`
 
 Steps are contextually enabled/disabled based on repository state.
+
+The verification and publish builds have no overall time limit, so a long test matrix is not cut off. The step timeouts inside the build (`Ando.CommandTimeout`, `WithTimeout`) still apply.
 
 ## Ship Command
 
